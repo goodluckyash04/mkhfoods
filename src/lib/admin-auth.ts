@@ -13,3 +13,15 @@ export async function requireAdmin() {
   }
   return session;
 }
+
+/**
+ * Verifies an active admin session for Server Actions.
+ * Returns null if unauthenticated or unauthorized (never redirects).
+ */
+export async function getAdminSession() {
+  const session = await auth();
+  if (!session?.user || !isAdminEmail(session.user.email)) {
+    return null;
+  }
+  return session;
+}

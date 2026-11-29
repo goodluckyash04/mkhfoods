@@ -66,12 +66,13 @@ Copy `.env.example` to `.env.local` and fill in the values:
 
 ---
 
-## 5. Database Migrations
+## 5. Database Migrations & Seed
 
-Apply the Drizzle schema migrations to your Neon database:
+Apply the Drizzle schema migrations and run the idempotent seed script (`"Snacks"` category + `"Ready to Cook"`, `"Ready to Eat"`, `"Not Fried"` tags):
 
 ```bash
 npm run db:migrate
+npm run db:seed
 ```
 
 ---
@@ -82,6 +83,12 @@ npm run db:migrate
 npm install
 npm run dev
 ```
+
+Admin routes (protected by Google OAuth + `ALLOWED_ADMIN_EMAIL`):
+- `/admin` — Dashboard overview
+- `/admin/categories` — Category & group tree management
+- `/admin/tags` — Tag management
+- `/admin/products` — Product catalog management, variants, and price history
 
 Verification commands:
 

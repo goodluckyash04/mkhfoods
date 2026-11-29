@@ -28,3 +28,39 @@
 - [x] Security headers in `next.config.ts` (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` / `CSP frame-ancestors`, `Permissions-Policy`)
 - [x] Deployment & full manual test checklist
 - [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+---
+
+## Phase 2: Taxonomy, Products and Variants (Admin Side Only)
+
+### Chunk 1 — Schema and seed (additive migration)
+- [x] Drizzle schema: `categories` (max depth 1), `tags`, `products`, `product_tags`, `product_variants`, `price_history`, enums, constraints, and indexes
+- [x] Additive SQL migration via `drizzle-kit generate` and applied via `drizzle-kit migrate`
+- [x] Idempotent seed script (`Ready to Cook`, `Ready to Eat`, `Not Fried` tags; `Snacks` top-level category)
+- [x] Pure helpers with Vitest tests: `slugify`, `uniqueSlug`, `validateVariants`
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 2 — Categories and tags screens (`/admin/categories`, `/admin/tags`)
+- [x] `/admin/categories`: proper tree list (top-level rows with groups indented beneath), product counts, add category/group (inline dialog), rename, up/down reorder, archive/restore (no hard delete if products exist)
+- [x] `/admin/tags`: list with icon, name, product count, add/rename/archive/restore
+- [x] Empty states, inline validation errors, duplicate-name errors, and `sonner` toasts
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 3 — Products list (`/admin/products`)
+- [x] Status tabs (`Published | Draft | Archived | All` with counts, default `Published`)
+- [x] URL-backed search (debounced; name, nameGu, nameHi, description), filters (category/group, tag, availability), sort (name, newest, default-variant price), and pagination (20/page)
+- [x] Desktop table & mobile cards (< 640px) with quick actions (publish/unpublish, sold out/available, edit, duplicate, archive/restore)
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 4 — Product create and edit
+- [x] Form sections: Basics, Variants (pre-filled "Regular", repeatable rows, default radio, add/remove/reorder), Availability & Status, Food details (perishable + shelf life), Names in other languages (collapsed)
+- [x] Auto-slug with advanced edit toggle + duplicate-name warning (not blocking)
+- [x] Save as draft / publish, `price_history` tracking on variant price changes + collapsible history list
+- [x] Duplicate product (`"<name> (copy)"` as draft), archive/restore with confirmation, unsaved-changes warning
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 5 — Verification
+- [x] Full end-to-end flow & non-admin action rejection verification
+- [x] Index & query review (no N+1 on products list)
+- [x] Update `README.md` and `PROGRESS.md`
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
