@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,6 +24,14 @@ import {
   setProductArchivedAction,
 } from "@/app/admin/products/actions";
 import { saveProductAction } from "@/app/admin/products/form-actions";
+import { uploadProductImage } from "@/app/admin/products/image-actions";
+import {
+  ProductPhotosSection,
+  type QueuedPhoto,
+} from "@/components/ProductPhotosSection";
+import type { ProductImageMeta } from "@/db/images";
+import { compressImageForUpload } from "@/lib/images/client-compress";
+import { sanitizeReturnTo } from "@/lib/return-to";
 import { slugify } from "@/lib/slug";
 import { getTagIcon } from "@/lib/tag-icons";
 import { VARIANT_UNITS, type VariantUnit } from "@/lib/variants";
@@ -61,6 +69,14 @@ export type ProductFormVariant = {
   priceHistory?: PriceHistoryEntry[];
 };
 
+export type ProductFormOption = {
+  id?: string;
+  label: string;
+  extraPrice: string;
+  pricingMode: "per_unit" | "flat";
+  isAvailable: boolean;
+};
+
 export type ProductFormInitialData = {
   id?: string;
   name: string;
@@ -77,55 +93,82 @@ export type ProductFormInitialData = {
   shelfLifeDays: string;
   nameGu: string;
   nameHi: string;
+  isFeatured?: boolean;
   tagIds: string[];
   variants: ProductFormVariant[];
+  options?: ProductFormOption[];
+};
+
+export type ProductAffectingDiscount = {
+  id: string;
+  name: string;
+  type: "percent" | "flat";
+  value: string;
+  isEnabled: boolean;
+  startsAt: string;
+  endsAt: string | null;
+  status: "active" | "scheduled" | "expired";
 };
 
 type ProductFormProps = {
   initialData?: ProductFormInitialData;
+  initialImages?: ProductImageMeta[];
+  failedPhotoNames?: string | null;
   categories: CategoryOption[];
   tags: TagOption[];
   existingProductNames: Array<{ id: string; name: string; categoryId: string }>;
+  returnTo?: string;
+  affectingDiscounts?: ProductAffectingDiscount[];
 };
 
-const DEFAULT_NEW_DATA: ProductFormInitialData = {
-  name: "",
-  slug: "",
-  description: "",
-  categoryId: "",
-  badge: "none",
-  status: "draft",
-  availability: "available",
-  ingredients: "",
-  allergens: "",
-  nutritionalInfo: "",
-  isPerishable: false,
-  shelfLifeDays: "",
-  nameGu: "",
-  nameHi: "",
-  tagIds: [],
-  variants: [
-    {
-      label: "Regular",
-      price: "",
-      unit: "piece",
-      packSize: "",
-      minOrderQty: "1",
-      isDefault: true,
-      isAvailable: true,
-    },
-  ],
-};
+function createDefaultNewData(): ProductFormInitialData {
+  return {
+    name: "",
+    slug: "",
+    description: "",
+    categoryId: "",
+    badge: "none",
+    status: "draft",
+    availability: "available",
+    ingredients: "",
+    allergens: "",
+    nutritionalInfo: "",
+    isPerishable: false,
+    shelfLifeDays: "",
+    nameGu: "",
+    nameHi: "",
+    isFeatured: false,
+    tagIds: [],
+    variants: [
+      {
+        label: "Regular",
+        price: "",
+        unit: "kg",
+        packSize: "",
+        minOrderQty: "1",
+        isDefault: true,
+        isAvailable: true,
+      },
+    ],
+    options: [],
+  };
+}
 
 export function ProductForm({
   initialData,
+  initialImages = [],
+  failedPhotoNames = null,
   categories,
   tags,
   existingProductNames,
+  returnTo,
+  affectingDiscounts = [],
 }: ProductFormProps) {
   const router = useRouter();
   const isEdit = Boolean(initialData?.id);
-  const seed = initialData ?? DEFAULT_NEW_DATA;
+  const safeReturnTo = sanitizeReturnTo(returnTo);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const seed = initialData ?? createDefaultNewData();
 
   const [name, setName] = useState(seed.name);
   const [slug, setSlug] = useState(seed.slug);
@@ -143,12 +186,17 @@ export function ProductForm({
   const [shelfLifeDays, setShelfLifeDays] = useState(seed.shelfLifeDays);
   const [nameGu, setNameGu] = useState(seed.nameGu);
   const [nameHi, setNameHi] = useState(seed.nameHi);
+  const [isFeatured, setIsFeatured] = useState(Boolean(seed.isFeatured));
   const [showLanguages, setShowLanguages] = useState(
     Boolean(seed.nameGu || seed.nameHi),
   );
   const [tagIds, setTagIds] = useState<string[]>(seed.tagIds);
   const [variants, setVariants] = useState<ProductFormVariant[]>(seed.variants);
+  const [options, setOptions] = useState<ProductFormOption[]>(
+    seed.options ?? [],
+  );
   const [openHistory, setOpenHistory] = useState<Record<number, boolean>>({});
+  const [queuedPhotos, setQueuedPhotos] = useState<QueuedPhoto[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isDirty, setIsDirty] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
@@ -239,7 +287,7 @@ export function ProductForm({
       {
         label: "",
         price: "",
-        unit: "piece",
+        unit: "kg",
         packSize: "",
         minOrderQty: "1",
         isDefault: prev.length === 0,
@@ -273,7 +321,84 @@ export function ProductForm({
     markDirty();
   }
 
-  function submitWithStatus(targetStatus: "draft" | "published" | "archived") {
+  function addOption() {
+    setOptions((prev) => [
+      ...prev,
+      {
+        label: "",
+        extraPrice: "0",
+        pricingMode: "per_unit",
+        isAvailable: true,
+      },
+    ]);
+    markDirty();
+  }
+
+  function updateOption(index: number, patch: Partial<ProductFormOption>) {
+    setOptions((prev) =>
+      prev.map((opt, i) => (i === index ? { ...opt, ...patch } : opt)),
+    );
+    markDirty();
+  }
+
+  function removeOption(index: number) {
+    setOptions((prev) => prev.filter((_, i) => i !== index));
+    markDirty();
+  }
+
+  function moveOption(index: number, direction: "up" | "down") {
+    const swapIdx = direction === "up" ? index - 1 : index + 1;
+    if (swapIdx < 0 || swapIdx >= options.length) return;
+    setOptions((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(swapIdx, 0, moved);
+      return next;
+    });
+    markDirty();
+  }
+
+  function resetNewForm() {
+    const fresh = createDefaultNewData();
+    setName(fresh.name);
+    setSlug(fresh.slug);
+    setSlugCustomized(false);
+    setShowSlugEditor(false);
+    setDescription(fresh.description);
+    setCategoryId(fresh.categoryId);
+    setBadge(fresh.badge);
+    setStatus(fresh.status);
+    setAvailability(fresh.availability);
+    setIngredients(fresh.ingredients);
+    setAllergens(fresh.allergens);
+    setNutritionalInfo(fresh.nutritionalInfo);
+    setIsPerishable(fresh.isPerishable);
+    setShelfLifeDays(fresh.shelfLifeDays);
+    setNameGu(fresh.nameGu);
+    setNameHi(fresh.nameHi);
+    setIsFeatured(false);
+    setShowLanguages(false);
+    setTagIds(fresh.tagIds);
+    setVariants(fresh.variants);
+    setOptions([]);
+    setOpenHistory({});
+    setQueuedPhotos((prev) => {
+      for (const q of prev) {
+        URL.revokeObjectURL(q.previewUrl);
+      }
+      return [];
+    });
+    setFieldErrors({});
+    setIsDirty(false);
+    requestAnimationFrame(() => {
+      nameInputRef.current?.focus();
+    });
+  }
+
+  function submitWithStatus(
+    targetStatus: "draft" | "published" | "archived",
+    addAnother = false,
+  ) {
     const parsedShelfLife =
       isPerishable && shelfLifeDays.trim() !== ""
         ? Number.parseInt(shelfLifeDays, 10)
@@ -297,6 +422,7 @@ export function ProductForm({
         shelfLifeDays: Number.isNaN(parsedShelfLife) ? null : parsedShelfLife,
         nameGu: nameGu || null,
         nameHi: nameHi || null,
+        isFeatured: targetStatus === "published" ? isFeatured : false,
         tagIds,
         variants: variants.map((v) => ({
           id: v.id,
@@ -307,6 +433,13 @@ export function ProductForm({
           minOrderQty: v.minOrderQty || "1",
           isDefault: v.isDefault,
           isAvailable: v.isAvailable,
+        })),
+        options: options.map((o) => ({
+          id: o.id,
+          label: o.label,
+          extraPrice: o.extraPrice || "0",
+          pricingMode: o.pricingMode,
+          isAvailable: o.isAvailable,
         })),
       });
 
@@ -321,9 +454,45 @@ export function ProductForm({
       toast.success(res.message);
 
       if (!isEdit) {
-        router.push(`/admin/products/${res.productId}/edit`);
+        if (queuedPhotos.length > 0) {
+          const failedNames: string[] = [];
+          for (const queued of queuedPhotos) {
+            try {
+              const compressed = await compressImageForUpload(queued.file);
+              const fd = new FormData();
+              fd.append("file", compressed);
+              const upRes = await uploadProductImage(res.productId, fd);
+              if (!upRes.ok) {
+                failedNames.push(queued.file.name);
+              }
+            } catch {
+              failedNames.push(queued.file.name);
+            } finally {
+              URL.revokeObjectURL(queued.previewUrl);
+            }
+          }
+          if (failedNames.length > 0) {
+            toast.error(
+              `Some photos failed to upload: ${failedNames.join(", ")}`,
+            );
+            router.push(
+              `/admin/products/${res.productId}/edit?failedPhotos=${encodeURIComponent(
+                failedNames.join(", "),
+              )}&returnTo=${encodeURIComponent(safeReturnTo)}`,
+            );
+            return;
+          }
+        }
+        if (addAnother) {
+          resetNewForm();
+          router.refresh();
+          return;
+        }
+        router.push(safeReturnTo);
+        router.refresh();
       } else {
         setStatus(targetStatus);
+        router.push(safeReturnTo);
         router.refresh();
       }
     });
@@ -370,7 +539,7 @@ export function ProductForm({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link
-            href="/admin/products"
+            href={safeReturnTo}
             aria-label="Back to products"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
           >
@@ -423,6 +592,7 @@ export function ProductForm({
 
       {/* Form Sections */}
       <form
+        autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
           submitWithStatus(status);
@@ -444,6 +614,7 @@ export function ProductForm({
                 Product Name *
               </label>
               <input
+                ref={nameInputRef}
                 id="product-name"
                 type="text"
                 value={name}
@@ -653,7 +824,19 @@ export function ProductForm({
           </div>
         </section>
 
-        {/* 2. Variants */}
+        {/* 2. Photos */}
+        <ProductPhotosSection
+          productId={initialData?.id}
+          initialImages={initialImages}
+          queuedPhotos={queuedPhotos}
+          onQueuedPhotosChange={(next) => {
+            setQueuedPhotos(next);
+            markDirty();
+          }}
+          failedPhotoNames={failedPhotoNames}
+        />
+
+        {/* 3. Variants */}
         <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -900,6 +1083,144 @@ export function ProductForm({
           </div>
         </section>
 
+        {/* 2b. Options (Add-ons) */}
+        <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-foreground sm:text-lg">
+                Options (Add-ons)
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Optional extras like Fried (+₹50/kg) or Gift Box (+₹30 flat).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addOption}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-muted sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              Add option
+            </button>
+          </div>
+
+          {options.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              No add-on options yet. Click &ldquo;Add option&rdquo; to offer
+              extras on this product.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {options.map((opt, idx) => (
+                <div
+                  key={opt.id ?? `new-opt-${idx}`}
+                  className="rounded-xl border border-border bg-surface-muted/35 p-3 sm:p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      Option {idx + 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveOption(idx, "up")}
+                        aria-label={`Move option ${idx + 1} up`}
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === options.length - 1}
+                        onClick={() => moveOption(idx, "down")}
+                        aria-label={`Move option ${idx + 1} down`}
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeOption(idx)}
+                        aria-label={`Remove option ${idx + 1}`}
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <label className="block text-xs font-medium text-foreground">
+                        Label *
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={opt.label}
+                        onChange={(e) =>
+                          updateOption(idx, { label: e.target.value })
+                        }
+                        placeholder="e.g. Fried, Gift Box"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-medium text-foreground">
+                        Extra Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="99999.99"
+                        value={opt.extraPrice}
+                        onChange={(e) =>
+                          updateOption(idx, { extraPrice: e.target.value })
+                        }
+                        placeholder="50"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="block text-xs font-medium text-foreground">
+                        Pricing Mode
+                      </label>
+                      <select
+                        value={opt.pricingMode}
+                        onChange={(e) =>
+                          updateOption(idx, {
+                            pricingMode: e.target.value as "per_unit" | "flat",
+                          })
+                        }
+                        className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from"
+                      >
+                        <option value="per_unit">Per kg / unit</option>
+                        <option value="flat">Flat (once per line)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={opt.isAvailable}
+                        onChange={(e) =>
+                          updateOption(idx, { isAvailable: e.target.checked })
+                        }
+                        className="h-4 w-4 rounded border-border accent-brand-to"
+                      />
+                      Available
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* 3. Availability & Status */}
         <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
           <h2 className="text-base font-semibold text-foreground sm:text-lg">
@@ -954,6 +1275,42 @@ export function ProductForm({
                 <option value="archived">Archived</option>
               </select>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-border pt-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                Featured on Home Page
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {status === "published"
+                  ? "Show in the Recommended for you section on /."
+                  : "Only published products can be featured."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={status === "published" && isFeatured}
+              disabled={status !== "published"}
+              onClick={() => {
+                setIsFeatured((prev) => !prev);
+                markDirty();
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                status === "published" && isFeatured
+                  ? "bg-amber-500"
+                  : "bg-border"
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition ${
+                  status === "published" && isFeatured
+                    ? "translate-x-5"
+                    : "translate-x-0"
+                }`}
+              />
+            </button>
           </div>
         </section>
 
@@ -1153,10 +1510,68 @@ export function ProductForm({
           )}
         </section>
 
+        {isEdit && (
+          <section className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-foreground sm:text-lg">
+                Discounts Affecting This Product
+              </h2>
+              <Link
+                href={`/admin/discounts/new?productIds=${encodeURIComponent(initialData!.id!)}`}
+                className="text-xs font-semibold text-brand-to hover:underline"
+              >
+                + New discount
+              </Link>
+            </div>
+            {affectingDiscounts.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No active or scheduled discounts currently apply to this product.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {affectingDiscounts.map((d) => (
+                  <li
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/35 px-3 py-2 text-xs sm:text-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/admin/discounts/${d.id}/edit`}
+                        className="font-semibold text-foreground hover:text-brand-to hover:underline"
+                      >
+                        {d.name}
+                      </Link>
+                      <span className="rounded bg-brand-to/10 px-1.5 py-0.5 text-[11px] font-bold text-brand-to">
+                        {d.type === "percent"
+                          ? `${d.value.replace(/\.00$/, "")}% OFF`
+                          : `₹${d.value.replace(/\.00$/, "")} OFF`}
+                      </span>
+                      <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium uppercase text-muted-foreground">
+                        {d.status}
+                      </span>
+                      {!d.isEnabled && (
+                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">
+                          Disabled
+                        </span>
+                      )}
+                    </div>
+                    <Link
+                      href={`/admin/discounts/${d.id}/edit`}
+                      className="text-xs font-medium text-brand-to hover:underline"
+                    >
+                      View / Edit
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         {/* Submit Actions */}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link
-            href="/admin/products"
+            href={safeReturnTo}
             className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted"
           >
             Cancel
@@ -1166,18 +1581,17 @@ export function ProductForm({
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => submitWithStatus("draft")}
+                onClick={() => submitWithStatus(status, true)}
                 className="cursor-pointer rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-muted disabled:opacity-60"
               >
-                {isPending ? "Saving..." : "Save as draft"}
+                {isPending ? "Saving..." : "Save and add another"}
               </button>
               <button
-                type="button"
+                type="submit"
                 disabled={isPending}
-                onClick={() => submitWithStatus("published")}
                 className="brand-gradient-bg cursor-pointer rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60"
               >
-                {isPending ? "Saving..." : "Publish"}
+                {isPending ? "Saving..." : "Save"}
               </button>
             </>
           ) : (

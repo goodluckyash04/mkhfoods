@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { tags } from "@/db/schema";
 import { getAdminSession } from "@/lib/admin-auth";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import { TAG_ICON_OPTIONS } from "@/lib/tag-icons";
 
@@ -113,6 +114,7 @@ export async function createTagAction(input: {
   }
 
   revalidatePath("/admin/tags");
+  revalidateCatalog();
   return { ok: true, message: `Tag "${name}" created.` };
 }
 
@@ -167,6 +169,7 @@ export async function updateTagAction(input: {
   }
 
   revalidatePath("/admin/tags");
+  revalidateCatalog();
   return { ok: true, message: `Tag "${name}" updated.` };
 }
 
@@ -200,6 +203,7 @@ export async function setTagArchivedAction(
     .where(eq(tags.id, existing.id));
 
   revalidatePath("/admin/tags");
+  revalidateCatalog();
   return {
     ok: true,
     message: archived

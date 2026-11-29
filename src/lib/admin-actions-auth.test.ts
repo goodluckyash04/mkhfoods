@@ -4,10 +4,15 @@ vi.mock("@/lib/admin-auth", () => ({
   getAdminSession: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock("@/auth", () => ({
+  auth: vi.fn().mockResolvedValue(null),
+}));
+
 import {
   createCategoryAction,
   moveCategoryAction,
   renameCategoryAction,
+  reorderCategoriesAction,
   setCategoryArchivedAction,
 } from "@/app/admin/categories/actions";
 import {
@@ -17,11 +22,28 @@ import {
 } from "@/app/admin/tags/actions";
 import {
   duplicateProductAction,
+  reorderProductsInCategoryAction,
   setProductArchivedAction,
   toggleProductAvailabilityAction,
   toggleProductPublishAction,
 } from "@/app/admin/products/actions";
+import { bulkProductAction } from "@/app/admin/products/bulk-actions";
+import { GET as exportProductsGet } from "@/app/admin/products/export/route";
 import { saveProductAction } from "@/app/admin/products/form-actions";
+import {
+  deleteProductImageAction,
+  reorderProductImagesAction,
+  setPrimaryProductImageAction,
+  updateProductImageAltTextAction,
+  uploadProductImage,
+} from "@/app/admin/products/image-actions";
+import {
+  applyBulkPriceUpdateAction,
+  previewBulkPriceUpdateAction,
+  undoPriceBatchAction,
+} from "@/app/admin/products/price-actions";
+import { saveBusinessSettingsAction } from "@/app/admin/settings/actions";
+import { DEFAULT_BUSINESS_SETTINGS } from "@/lib/business-hours";
 
 describe("admin Server Actions reject unauthenticated/non-admin callers", () => {
   it("rejects category actions when signed out", async () => {
@@ -89,6 +111,99 @@ describe("admin Server Actions reject unauthenticated/non-admin callers", () => 
           },
         ],
       }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+  });
+
+  it("rejects product image actions when signed out", async () => {
+    expect(await uploadProductImage("1", new FormData())).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(
+      await setPrimaryProductImageAction({ productId: "1", imageId: "2" }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(
+      await reorderProductImagesAction({ productId: "1", orderedIds: ["2"] }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(
+      await updateProductImageAltTextAction({
+        productId: "1",
+        imageId: "2",
+        altText: "Alt",
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(
+      await deleteProductImageAction({ productId: "1", imageId: "2" }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+  });
+
+  it("rejects Phase 4 bulk, price, reorder actions and CSV export when signed out", async () => {
+    expect(
+      await bulkProductAction({ type: "publish", ids: ["1"] }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+
+    const priceInput = {
+      scope: "all_published" as const,
+      productIds: [],
+      variantScope: "all" as const,
+      mode: "percent" as const,
+      value: "10",
+      rounding: "none" as const,
+    };
+    expect(await previewBulkPriceUpdateAction(priceInput)).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(await applyBulkPriceUpdateAction(priceInput)).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(await undoPriceBatchAction({ batchId: "b1" })).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+
+    expect(
+      await reorderCategoriesAction({ parentId: null, orderedIds: ["1"] }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+    expect(
+      await reorderProductsInCategoryAction({
+        categoryId: "1",
+        orderedIds: ["1"],
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Unauthorized. Please sign in as admin.",
+    });
+
+    const exportRes = await exportProductsGet(
+      new Request("http://localhost:3000/admin/products/export"),
+    );
+    expect(exportRes.status).toBe(401);
+
+    expect(
+      await saveBusinessSettingsAction(DEFAULT_BUSINESS_SETTINGS),
     ).toEqual({
       ok: false,
       error: "Unauthorized. Please sign in as admin.",

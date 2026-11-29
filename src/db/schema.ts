@@ -3,8 +3,10 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  customType,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -155,6 +157,8 @@ export const products = pgTable(
     shelfLifeDays: integer("shelf_life_days"),
     nameGu: text("name_gu"),
     nameHi: text("name_hi"),
+    isFeatured: boolean("is_featured").notNull().default(false),
+    featuredOrder: integer("featured_order"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -227,6 +231,18 @@ export const productVariants = pgTable(
   ],
 );
 
+export const priceChangeBatches = pgTable("price_change_batches", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  description: text("description").notNull(),
+  scopeSummary: text("scope_summary").notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+});
+
 export const priceHistory = pgTable(
   "price_history",
   {
@@ -236,11 +252,229 @@ export const priceHistory = pgTable(
     variantId: text("variant_id")
       .notNull()
       .references(() => productVariants.id, { onDelete: "cascade" }),
+    batchId: text("batch_id").references(() => priceChangeBatches.id, {
+      onDelete: "set null",
+    }),
     oldPrice: numeric("old_price", { precision: 10, scale: 2 }).notNull(),
     newPrice: numeric("new_price", { precision: 10, scale: 2 }).notNull(),
     changedAt: timestamp("changed_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("price_history_variant_idx").on(table.variantId)],
+  (table) => [
+    index("price_history_variant_idx").on(table.variantId),
+    index("price_history_batch_idx").on(table.batchId),
+  ],
+);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer | string }>({
+  dataType() {
+    return "bytea";
+  },
+  toDriver(value: Buffer) {
+    return value;
+  },
+  fromDriver(value: Buffer | string): Buffer {
+    if (Buffer.isBuffer(value)) {
+      return value;
+    }
+    if (typeof value === "string") {
+      if (value.startsWith("\\x") || value.startsWith("\\X")) {
+        return Buffer.from(value.slice(2), "hex");
+      }
+      return Buffer.from(value, "base64");
+    }
+    return Buffer.from(value);
+  },
+});
+
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    altText: text("alt_text"),
+    fullData: bytea("full_data").notNull(),
+    thumbData: bytea("thumb_data").notNull(),
+    contentType: text("content_type").notNull().default("image/webp"),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    fullBytes: integer("full_bytes").notNull(),
+    thumbBytes: integer("thumb_bytes").notNull(),
+    blurDataUrl: text("blur_data_url").notNull(),
+    version: text("version").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("product_images_product_idx").on(table.productId),
+    uniqueIndex("product_images_one_primary_unique")
+      .on(table.productId)
+      .where(sql`${table.isPrimary} = true`),
+  ],
+);
+
+export type DayHours = {
+  closed: boolean;
+  open: string;
+  close: string;
+};
+
+export type WeekdayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export type OpeningHoursMap = Record<WeekdayKey, DayHours>;
+
+export const businessSettings = pgTable("business_settings", {
+  id: text("id").primaryKey().default("default"),
+  name: text("name").notNull(),
+  nameShort: text("name_short").notNull(),
+  tagline: text("tagline").notNull(),
+  addressLine1: text("address_line_1").notNull().default(""),
+  addressLine2: text("address_line_2").notNull().default(""),
+  area: text("area").notNull().default(""),
+  city: text("city").notNull().default("Surat"),
+  state: text("state").notNull().default("Gujarat"),
+  pincode: text("pincode").notNull().default(""),
+  phonePrimary: text("phone_primary").notNull(),
+  phoneSecondary: text("phone_secondary"),
+  whatsappNumber: text("whatsapp_number").notNull(),
+  email: text("email"),
+  mapsUrl: text("maps_url"),
+  instagramUrl: text("instagram_url"),
+  facebookUrl: text("facebook_url"),
+  openingHours: jsonb("opening_hours").$type<OpeningHoursMap>().notNull(),
+  timezone: text("timezone").notNull().default("Asia/Kolkata"),
+  deliveryAreas: text("delivery_areas"),
+  minOrderAmount: numeric("min_order_amount", { precision: 10, scale: 2 }),
+  acceptingEnquiries: boolean("accepting_enquiries").notNull().default(true),
+  whatsappGreeting: text("whatsapp_greeting")
+    .notNull()
+    .default("Hello! I would like to enquire about:"),
+  catalogTitle: text("catalog_title").notNull().default("Catalog"),
+  metaDescription: text("meta_description").notNull().default(""),
+  announcementEnabled: boolean("announcement_enabled")
+    .notNull()
+    .default(false),
+  announcementText: text("announcement_text").notNull().default(""),
+  announcementTone: text("announcement_tone")
+    .$type<"info" | "warning">()
+    .notNull()
+    .default("info"),
+  announcementStartsAt: timestamp("announcement_starts_at", {
+    withTimezone: true,
+  }),
+  announcementEndsAt: timestamp("announcement_ends_at", {
+    withTimezone: true,
+  }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const optionPricingModeEnum = pgEnum("option_pricing_mode", [
+  "per_unit",
+  "flat",
+]);
+
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    extraPrice: numeric("extra_price", { precision: 10, scale: 2 })
+      .notNull()
+      .default("0"),
+    pricingMode: optionPricingModeEnum("pricing_mode")
+      .notNull()
+      .default("per_unit"),
+    isAvailable: boolean("is_available").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    index("product_options_product_idx").on(table.productId),
+    uniqueIndex("product_options_product_label_unique").on(
+      table.productId,
+      sql`lower(${table.label})`,
+    ),
+    check(
+      "product_options_extra_price_check",
+      sql`${table.extraPrice} >= 0 AND ${table.extraPrice} <= 99999.99`,
+    ),
+  ],
+);
+
+export const discountTypeEnum = pgEnum("discount_type", ["percent", "flat"]);
+
+export const discountScopeTypeEnum = pgEnum("discount_scope_type", [
+  "products",
+  "category",
+  "all",
+]);
+
+export const discountVariantScopeEnum = pgEnum("discount_variant_scope", [
+  "all",
+  "default",
+  "label",
+]);
+
+export const discounts = pgTable(
+  "discounts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    name: text("name").notNull(),
+    type: discountTypeEnum("type").notNull(),
+    value: numeric("value", { precision: 10, scale: 2 }).notNull(),
+    scopeType: discountScopeTypeEnum("scope_type").notNull(),
+    categoryId: text("category_id").references(() => categories.id, {
+      onDelete: "cascade",
+    }),
+    variantScope: discountVariantScopeEnum("variant_scope")
+      .notNull()
+      .default("all"),
+    variantLabel: text("variant_label"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    isEnabled: boolean("is_enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("discounts_enabled_window_idx").on(
+      table.isEnabled,
+      table.startsAt,
+      table.endsAt,
+    ),
+    check("discounts_value_check", sql`${table.value} > 0`),
+  ],
+);
+
+export const discountProducts = pgTable(
+  "discount_products",
+  {
+    discountId: text("discount_id")
+      .notNull()
+      .references(() => discounts.id, { onDelete: "cascade" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.discountId, table.productId] }),
+    index("discount_products_product_idx").on(table.productId),
+  ],
 );

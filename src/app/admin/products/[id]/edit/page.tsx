@@ -1,15 +1,18 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
+import { sanitizeReturnTo } from "@/lib/return-to";
 import { AdminShell } from "@/components/AdminShell";
 import {
   ProductForm,
   type ProductFormInitialData,
 } from "@/components/ProductForm";
+import { getProductAffectingDiscounts } from "@/app/admin/discounts/queries";
 import {
   getProductForEdit,
   getProductFormOptions,
 } from "@/app/admin/products/queries";
+import { getProductImagesMeta } from "@/db/images";
 
 export const metadata = {
   title: "Edit Product",
@@ -17,16 +20,21 @@ export const metadata = {
 
 type EditPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ failedPhotos?: string; returnTo?: string }>;
 };
 
-async function EditProductContent({ params }: EditPageProps) {
+async function EditProductContent({ params, searchParams }: EditPageProps) {
   const session = await requireAdmin();
   const displayName = session.user?.name || session.user?.email || "Admin";
   const { id } = await params;
+  const { failedPhotos, returnTo } = await searchParams;
+  const safeReturnTo = sanitizeReturnTo(returnTo);
 
-  const [data, options] = await Promise.all([
+  const [data, options, initialImages, affectingDiscounts] = await Promise.all([
     getProductForEdit(id),
     getProductFormOptions(),
+    getProductImagesMeta(id),
+    getProductAffectingDiscounts(id),
   ]);
 
   if (!data) {
@@ -52,6 +60,7 @@ async function EditProductContent({ params }: EditPageProps) {
         : "",
     nameGu: data.product.nameGu ?? "",
     nameHi: data.product.nameHi ?? "",
+    isFeatured: data.product.isFeatured,
     tagIds: data.tagIds,
     variants:
       data.variants.length > 0
@@ -70,22 +79,33 @@ async function EditProductContent({ params }: EditPageProps) {
             {
               label: "Regular",
               price: "",
-              unit: "piece",
+              unit: "kg",
               packSize: "",
               minOrderQty: "1",
               isDefault: true,
               isAvailable: true,
             },
           ],
+    options: data.options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      extraPrice: o.extraPrice,
+      pricingMode: o.pricingMode,
+      isAvailable: o.isAvailable,
+    })),
   };
 
   return (
     <AdminShell userName={displayName} userImage={session.user?.image}>
       <ProductForm
         initialData={initialData}
+        initialImages={initialImages}
+        failedPhotoNames={failedPhotos ?? null}
         categories={options.categories}
         tags={options.tags}
         existingProductNames={options.existingProductNames}
+        returnTo={safeReturnTo}
+        affectingDiscounts={affectingDiscounts}
       />
     </AdminShell>
   );
@@ -100,7 +120,10 @@ export default function EditProductPage(props: EditPageProps) {
         </div>
       }
     >
-      <EditProductContent params={props.params} />
+      <EditProductContent
+        params={props.params}
+        searchParams={props.searchParams}
+      />
     </Suspense>
   );
 }

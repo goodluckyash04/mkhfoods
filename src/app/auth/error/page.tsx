@@ -5,12 +5,13 @@ import { Container } from "@/components/Container";
 import { SiteHeader } from "@/components/SiteHeader";
 
 type ErrorPageProps = {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; email?: string }>;
 };
 
 async function ErrorCard({ searchParams }: ErrorPageProps) {
-  const { error } = await searchParams;
+  const { error, email } = await searchParams;
   const isAccessDenied = error === "AccessDenied";
+  const isUnverified = error === "UnverifiedEmail";
 
   return (
     <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-6 text-center shadow-sm sm:p-10">
@@ -18,13 +19,27 @@ async function ErrorCard({ searchParams }: ErrorPageProps) {
         <ShieldAlert className="h-6 w-6" />
       </div>
       <h1 className="text-xl font-semibold text-foreground sm:text-2xl">
-        {isAccessDenied ? "Access Restricted" : "Sign-in Unavailable"}
+        {isUnverified
+          ? "Email Not Verified"
+          : isAccessDenied
+            ? "Access Restricted"
+            : "Sign-in Unavailable"}
       </h1>
+
+      {email && (
+        <p className="mt-2 inline-block rounded-lg border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-foreground">
+          Signed in with: <span className="font-semibold">{email}</span>
+        </p>
+      )}
+
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-        {isAccessDenied
-          ? "This admin portal is restricted to the authorized kitchen administrator account. If you meant to browse our menu, head back to the public catalog."
-          : "We could not complete your Google sign-in request. Please try again."}
+        {isUnverified
+          ? "Google has not verified this email address. Please verify your email in Google Account settings or sign in with an authorized, verified admin account."
+          : isAccessDenied
+            ? "This Google account is not on the authorized admin list. To switch accounts, click Try Another Account below and choose your authorized Gmail in Google's account picker (or use an Incognito window if Chrome keeps selecting the wrong account)."
+            : "We could not complete your Google sign-in request. Please try again."}
       </p>
+
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
         <Link
           href="/login"

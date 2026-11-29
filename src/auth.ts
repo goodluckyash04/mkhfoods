@@ -31,11 +31,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     signIn({ user, profile }) {
-      if (profile && profile.email_verified === false) {
-        return false;
+      const candidateEmail = (user.email ?? profile?.email ?? "").trim();
+      if (profile && profile.email_verified !== true) {
+        const params = new URLSearchParams({ error: "UnverifiedEmail" });
+        if (candidateEmail) params.set("email", candidateEmail);
+        return `/auth/error?${params.toString()}`;
       }
-      const candidateEmail = user.email ?? profile?.email;
-      return isAdminEmail(candidateEmail);
+      if (!isAdminEmail(candidateEmail)) {
+        const params = new URLSearchParams({ error: "AccessDenied" });
+        if (candidateEmail) params.set("email", candidateEmail);
+        return `/auth/error?${params.toString()}`;
+      }
+      return true;
     },
     jwt({ token, user }) {
       if (user) {

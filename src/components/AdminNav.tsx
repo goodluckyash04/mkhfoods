@@ -4,24 +4,41 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   FolderTree,
+  HardDrive,
   LayoutDashboard,
   Package,
+  Percent,
+  QrCode,
   Settings,
+  Star,
   Tag,
 } from "lucide-react";
 
 type NavItem = {
   label: string;
   href: string | null;
-  icon: "dashboard" | "products" | "categories" | "tags" | "settings";
+  icon:
+    | "dashboard"
+    | "products"
+    | "featured"
+    | "categories"
+    | "tags"
+    | "discounts"
+    | "storage"
+    | "qr"
+    | "settings";
 };
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: "dashboard" },
   { label: "Products", href: "/admin/products", icon: "products" },
+  { label: "Featured", href: "/admin/featured", icon: "featured" },
   { label: "Categories", href: "/admin/categories", icon: "categories" },
   { label: "Tags", href: "/admin/tags", icon: "tags" },
-  { label: "Settings", href: null, icon: "settings" },
+  { label: "Discounts", href: "/admin/discounts", icon: "discounts" },
+  { label: "Storage", href: "/admin/storage", icon: "storage" },
+  { label: "QR Code", href: "/admin/qr", icon: "qr" },
+  { label: "Settings", href: "/admin/settings", icon: "settings" },
 ];
 
 function renderIcon(icon: NavItem["icon"], className: string) {
@@ -30,10 +47,18 @@ function renderIcon(icon: NavItem["icon"], className: string) {
       return <LayoutDashboard className={className} />;
     case "products":
       return <Package className={className} />;
+    case "featured":
+      return <Star className={className} />;
     case "categories":
       return <FolderTree className={className} />;
     case "tags":
       return <Tag className={className} />;
+    case "discounts":
+      return <Percent className={className} />;
+    case "storage":
+      return <HardDrive className={className} />;
+    case "qr":
+      return <QrCode className={className} />;
     case "settings":
       return <Settings className={className} />;
   }
@@ -96,7 +121,7 @@ export function AdminMobileNav() {
   return (
     <nav
       aria-label="Mobile admin navigation"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-surface/95 px-1 py-1.5 backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-1 overflow-x-auto border-t border-border bg-surface/95 px-2 py-1.5 backdrop-blur-md md:hidden print:hidden"
     >
       {NAV_ITEMS.map((item) => {
         if (item.href) {

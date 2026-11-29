@@ -3,9 +3,11 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db } from "@/db";
+import { db, withTransaction } from "@/db";
 import { categories } from "@/db/schema";
 import { getAdminSession } from "@/lib/admin-auth";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { reindexOrder } from "@/lib/reindex";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 export type ActionResult =
@@ -146,6 +148,7 @@ export async function createCategoryAction(input: {
   }
 
   revalidatePath("/admin/categories");
+  revalidateCatalog();
   return {
     ok: true,
     message: parentId ? `Group "${name}" created.` : `Category "${name}" created.`,
@@ -220,6 +223,7 @@ export async function renameCategoryAction(input: {
   }
 
   revalidatePath("/admin/categories");
+  revalidateCatalog();
   return { ok: true, message: `Renamed to "${name}".` };
 }
 
@@ -277,6 +281,7 @@ export async function moveCategoryAction(input: {
   }
 
   revalidatePath("/admin/categories");
+  revalidateCatalog();
   return { ok: true, message: "Order updated." };
 }
 
@@ -310,10 +315,61 @@ export async function setCategoryArchivedAction(
     .where(eq(categories.id, existing.id));
 
   revalidatePath("/admin/categories");
+  revalidateCatalog();
   return {
     ok: true,
     message: archived
       ? `"${existing.name}" archived.`
       : `"${existing.name}" restored.`,
   };
+}
+
+const reorderCategoriesSchema = z.object({
+  parentId: z.string().trim().min(1).nullable(),
+  orderedIds: z.array(z.string().trim().min(1)).min(1),
+});
+
+export async function reorderCategoriesAction(input: {
+  parentId: string | null;
+  orderedIds: string[];
+}): Promise<ActionResult> {
+  const session = await getAdminSession();
+  if (!session) {
+    return { ok: false, error: "Unauthorized. Please sign in as admin." };
+  }
+
+  const parsed = reorderCategoriesSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid reorder request." };
+  }
+
+  const { parentId, orderedIds } = parsed.data;
+
+  try {
+    await withTransaction(async (tx) => {
+      const siblings = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(
+          parentId
+            ? eq(categories.parentId, parentId)
+            : isNull(categories.parentId),
+        )
+        .orderBy(asc(categories.sortOrder), asc(categories.createdAt));
+
+      const reindexed = reindexOrder(siblings, orderedIds);
+      for (const item of reindexed) {
+        await tx
+          .update(categories)
+          .set({ sortOrder: item.sortOrder })
+          .where(eq(categories.id, item.id));
+      }
+    });
+  } catch {
+    return { ok: false, error: "Failed to save category order." };
+  }
+
+  revalidatePath("/admin/categories");
+  revalidateCatalog();
+  return { ok: true, message: "Category order saved." };
 }

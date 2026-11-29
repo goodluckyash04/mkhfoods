@@ -20,6 +20,8 @@ type PageProps = {
     category?: string;
     tag?: string;
     availability?: string;
+    missingPhoto?: string;
+    missingDescription?: string;
     sort?: string;
     page?: string;
   }>;
@@ -49,7 +51,8 @@ function parseSort(val?: string): ProductSort {
     val === "newest" ||
     val === "name" ||
     val === "price_asc" ||
-    val === "price_desc"
+    val === "price_desc" ||
+    val === "order"
   ) {
     return val;
   }
@@ -66,6 +69,8 @@ async function ProductsContent({ searchParams }: PageProps) {
   const categoryId = raw.category ?? "";
   const tagId = raw.tag ?? "";
   const availability = parseAvailability(raw.availability);
+  const missingPhoto = raw.missingPhoto === "1";
+  const missingDescription = raw.missingDescription === "1";
   const sort = parseSort(raw.sort);
   const page = Math.max(1, Number.parseInt(raw.page ?? "1", 10) || 1);
 
@@ -75,6 +80,8 @@ async function ProductsContent({ searchParams }: PageProps) {
     categoryId,
     tagId,
     availability,
+    missingPhoto,
+    missingDescription,
     sort,
     page,
   });
@@ -84,6 +91,8 @@ async function ProductsContent({ searchParams }: PageProps) {
       <ProductsListClient
         items={data.items}
         counts={data.counts}
+        missingCounts={data.missingCounts}
+        matchingIds={data.matchingIds}
         totalMatching={data.totalMatching}
         totalPages={data.totalPages}
         currentPage={data.currentPage}
@@ -92,6 +101,8 @@ async function ProductsContent({ searchParams }: PageProps) {
         activeCategoryId={categoryId}
         activeTagId={tagId}
         activeAvailability={availability}
+        activeMissingPhoto={missingPhoto}
+        activeMissingDescription={missingDescription}
         activeSort={sort}
         categories={data.categories}
         tags={data.tags}

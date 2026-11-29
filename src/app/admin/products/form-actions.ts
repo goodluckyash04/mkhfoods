@@ -7,11 +7,13 @@ import { db } from "@/db";
 import {
   categories,
   priceHistory,
+  productOptions,
   products,
   productTags,
   productVariants,
 } from "@/db/schema";
 import { getAdminSession } from "@/lib/admin-auth";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import {
   normalizeDecimalString,
@@ -32,6 +34,14 @@ const variantInputSchema = z.object({
   packSize: z.string().trim().nullable().optional(),
   minOrderQty: z.string().trim().optional(),
   isDefault: z.boolean(),
+  isAvailable: z.boolean().default(true),
+});
+
+const optionInputSchema = z.object({
+  id: z.string().trim().optional(),
+  label: z.string().trim().min(1, "Option label is required.").max(60),
+  extraPrice: z.string().trim().min(1, "Extra price is required."),
+  pricingMode: z.enum(["per_unit", "flat"]).default("per_unit"),
   isAvailable: z.boolean().default(true),
 });
 
@@ -72,10 +82,34 @@ const saveProductSchema = z
     shelfLifeDays: z.number().int().positive().nullable().optional(),
     nameGu: z.string().trim().max(120).nullable().optional(),
     nameHi: z.string().trim().max(120).nullable().optional(),
+    isFeatured: z.boolean().default(false),
     tagIds: z.array(z.string().trim().min(1)).default([]),
     variants: z.array(variantInputSchema).min(1, "At least one variant is required."),
+    options: z.array(optionInputSchema).default([]),
   })
   .superRefine((data, ctx) => {
+    const seenOptions = new Set<string>();
+    data.options.forEach((opt, idx) => {
+      const key = opt.label.trim().toLowerCase();
+      if (key) {
+        if (seenOptions.has(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["options", idx, "label"],
+            message: "Duplicate option label.",
+          });
+        }
+        seenOptions.add(key);
+      }
+      const minor = parseDecimalToMinorUnits(opt.extraPrice);
+      if (minor === null || minor < 0 || minor > 9999999) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["options", idx, "extraPrice"],
+          message: "Extra price must be between 0 and 99,999.99.",
+        });
+      }
+    });
     if (
       data.isPerishable &&
       (data.shelfLifeDays === null ||
@@ -169,6 +203,35 @@ export async function saveProductAction(
     finalSlug = uniqueSlug(slugify(data.name), existingSlugs);
   }
 
+  const nextFeatured = data.status === "published" ? data.isFeatured : false;
+  let nextFeaturedOrder: number | null = null;
+  if (nextFeatured) {
+    if (data.id) {
+      const [cur] = await db
+        .select({
+          isFeatured: products.isFeatured,
+          featuredOrder: products.featuredOrder,
+        })
+        .from(products)
+        .where(eq(products.id, data.id))
+        .limit(1);
+      if (cur?.isFeatured && cur.featuredOrder !== null) {
+        nextFeaturedOrder = cur.featuredOrder;
+      }
+    }
+    if (nextFeaturedOrder === null) {
+      const existingFeatured = await db
+        .select({ featuredOrder: products.featuredOrder })
+        .from(products)
+        .where(eq(products.isFeatured, true));
+      nextFeaturedOrder =
+        existingFeatured.reduce(
+          (max, r) => Math.max(max, r.featuredOrder ?? -1),
+          -1,
+        ) + 1;
+    }
+  }
+
   const productPayload = {
     name: data.name,
     slug: finalSlug,
@@ -184,6 +247,8 @@ export async function saveProductAction(
     shelfLifeDays: data.isPerishable ? data.shelfLifeDays ?? null : null,
     nameGu: data.nameGu || null,
     nameHi: data.nameHi || null,
+    isFeatured: nextFeatured,
+    featuredOrder: nextFeaturedOrder,
     updatedAt: new Date(),
   };
 
@@ -310,8 +375,60 @@ export async function saveProductAction(
     }
   }
 
+  // 4. Sync product_options
+  const existingOptions = await db
+    .select({ id: productOptions.id })
+    .from(productOptions)
+    .where(eq(productOptions.productId, productId));
+  const existingOptionIds = new Set(existingOptions.map((o) => o.id));
+  const keptOptionIds = new Set(
+    data.options
+      .map((o) => o.id)
+      .filter((id): id is string => Boolean(id && existingOptionIds.has(id))),
+  );
+  const removedOptionIds = existingOptions
+    .map((o) => o.id)
+    .filter((id) => !keptOptionIds.has(id));
+  if (removedOptionIds.length > 0) {
+    await db
+      .delete(productOptions)
+      .where(
+        and(
+          eq(productOptions.productId, productId),
+          inArray(productOptions.id, removedOptionIds),
+        ),
+      );
+  }
+  for (let index = 0; index < data.options.length; index += 1) {
+    const opt = data.options[index];
+    const normalizedExtra =
+      normalizeDecimalString(opt.extraPrice) ?? "0.00";
+    if (opt.id && existingOptionIds.has(opt.id)) {
+      await db
+        .update(productOptions)
+        .set({
+          label: opt.label.trim(),
+          extraPrice: normalizedExtra,
+          pricingMode: opt.pricingMode,
+          isAvailable: opt.isAvailable,
+          sortOrder: index,
+        })
+        .where(eq(productOptions.id, opt.id));
+    } else {
+      await db.insert(productOptions).values({
+        productId,
+        label: opt.label.trim(),
+        extraPrice: normalizedExtra,
+        pricingMode: opt.pricingMode,
+        isAvailable: opt.isAvailable,
+        sortOrder: index,
+      });
+    }
+  }
+
   revalidatePath("/admin/products");
   revalidatePath(`/admin/products/${productId}/edit`);
+  revalidateCatalog();
 
   return {
     ok: true,

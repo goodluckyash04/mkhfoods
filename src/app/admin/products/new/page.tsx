@@ -16,6 +16,7 @@ async function NewProductContent() {
   return (
     <AdminShell userName={displayName} userImage={session.user?.image}>
       <ProductForm
+        key="new-product"
         categories={options.categories}
         tags={options.tags}
         existingProductNames={options.existingProductNames}

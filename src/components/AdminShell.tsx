@@ -68,7 +68,7 @@ export function AdminShell({ userName, userImage, children }: AdminShellProps) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex print:hidden">
         <div className="space-y-6">
           <Link href="/" className="block px-2 py-1">
             <BrandName className="text-lg" />
@@ -85,7 +85,7 @@ export function AdminShell({ userName, userImage, children }: AdminShellProps) {
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 py-2.5 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 py-2.5 backdrop-blur-md md:hidden print:hidden">
         <Link href="/" className="min-w-0 shrink">
           <BrandName className="truncate text-sm sm:text-base" />
         </Link>
@@ -99,8 +99,8 @@ export function AdminShell({ userName, userImage, children }: AdminShellProps) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-20 md:pb-8">
-        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10">
+      <main className="flex-1 pb-20 md:pb-8 print:pb-0">
+        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 print:max-w-none print:p-0">
           {children}
         </div>
       </main>

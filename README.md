@@ -8,7 +8,7 @@ Product management and public catalog application for a home kitchen in Surat, b
 - **Styling:** Tailwind CSS v4 + Poppins (`next/font/google`)
 - **Database:** Neon Postgres (`@neondatabase/serverless` `neon-http`) + Drizzle ORM & `drizzle-kit`
 - **Auth:** Auth.js v5 (`next-auth@beta`) with `@auth/drizzle-adapter`, JWT sessions, Google provider only
-- **Validation & UI:** `zod`, `lucide-react`, `sonner`
+- **Validation & UI:** `zod`, `lucide-react`, `sonner`, `qrcode`
 - **Testing:** Vitest (pure functions)
 - **Hosting:** Vercel Hobby (Singapore `sin1`)
 
@@ -63,6 +63,9 @@ Copy `.env.example` to `.env.local` and fill in the values:
 | `AUTH_GOOGLE_ID` | Yes | Google OAuth 2.0 Client ID. |
 | `AUTH_GOOGLE_SECRET` | Yes | Google OAuth 2.0 Client Secret. |
 | `ALLOWED_ADMIN_EMAIL` | Yes | Single Google email address permitted to sign in to `/admin`. |
+| `DB_STORAGE_LIMIT_MB` | No | Neon Postgres storage limit in MB (default `1024`). |
+| `STORAGE_RESERVE_MB` | No | Reserved space in MB kept free for catalog data (default `200`). |
+| `SITE_URL` | Yes | Absolute public site URL without trailing slash (e.g. `https://mkh.vercel.app`) for canonical URLs and share links. |
 
 ---
 
@@ -88,7 +91,32 @@ Admin routes (protected by Google OAuth + `ALLOWED_ADMIN_EMAIL`):
 - `/admin` — Dashboard overview
 - `/admin/categories` — Category & group tree management
 - `/admin/tags` — Tag management
-- `/admin/products` — Product catalog management, variants, and price history
+- `/admin/products` — Product catalog management, bulk actions, drag-and-drop reorder mode, variants, and price history
+- `/admin/products/prices` — Bulk price updates with mandatory preview, rounding, and 7-day undo
+- `/admin/products/export` — Admin-only CSV export (UTF-8 with BOM, one row per variant)
+- `/admin/storage` — Read-only Neon database & image storage meter
+- `/admin/qr` — Branded client-side QR code generator (`SITE_URL/catalog`), SVG/PNG download, and A4/A5 print poster
+- `/admin/settings` — Business profile, contact/WhatsApp, opening hours, enquiry toggle, notice banner, and SEO settings
+
+Public routes (no login required, cached with Next.js `"use cache"` + `cacheTag("catalog")` and invalidated via `updateTag("catalog")` on every admin mutation):
+- `/` — Landing page with notice banner, footer, and catalog link
+- `/catalog` — Public product catalog with instant search, filters, variant price switching, URL-synced state, and browser-only WhatsApp enquiry basket
+- `/catalog/[slug]` — Product detail page with image gallery, variant selector, enquiry controls, sharing, Open Graph tags, and JSON-LD `Product` schema
+- `/catalog/price-list` — Print-optimised A4 price list with URL-synced category & sold-out filters
+- `/sitemap.xml` & `/robots.txt` — SEO sitemap and crawler rules
+
+### Admin Bulk Tools & CSV Export
+- **Bulk Actions (`/admin/products`):** Select rows on the current page or up to 500 matching the active filters to atomically publish (archived products excluded), unpublish, archive, restore, update availability, move category/group, or add/remove tags.
+- **Bulk Price Updates (`/admin/products/prices`):** Apply percentage, flat, or exact price changes with optional half-up rounding (₹1, ₹5, ₹10), mandatory preview table, bounds checking (`₹0.01`–`₹99,999.99`), and 7-day batch undo (skipping variants edited since).
+- **Drag-and-Drop Ordering:** `@dnd-kit` drag handles (plus Up/Down keyboard fallback) on `/admin/categories` and in **Reorder products** mode on `/admin/products` (when filtered to a category/group).
+- **CSV Export (`GET /admin/products/export`):** Exports the active filter (or all products), one row per variant, UTF-8 with BOM (`\uFEFF`) for Gujarati/Hindi Excel compatibility, formula-injection protection (`'`), and dated filename (`mkh-products-YYYY-MM-DD.csv`). Columns: `product_slug`, `name`, `name_gu`, `name_hi`, `category`, `group`, `status`, `availability`, `badge`, `tags`, `description`, `ingredients`, `allergens`, `nutritional_info`, `is_perishable`, `shelf_life_days`, `variant_label`, `price`, `unit`, `pack_size`, `min_order_qty`, `variant_default`, `variant_available`.
+
+### Product Images & Media Rules
+- **Storage:** Images are stored in Neon Postgres (`product_images` table) as WebP `fullData` and `thumbData` (`bytea`), with cascade delete when a product is deleted.
+- **Limits:** Maximum **5 images per product**, max **8 MB** and **50 megapixels** per upload.
+- **Formats & Security:** Only **JPEG, PNG, and WebP** (verified via magic bytes; SVGs and non-image files are rejected). EXIF orientation is auto-applied and all metadata (including GPS) is stripped.
+- **Optimization:** Client compresses to `<= 1600px` (`<= 3 MB`) before upload; server generates a `full` WebP (`<= 1200px`, `<= 200 KB`), a `thumb` WebP (`<= 400px`, `<= 60 KB`), and a ~16px blur placeholder.
+- **Serving (`/img/[id]/[size]`):** Publicly cached (`immutable`, `ETag`/304) only for `published` products; `draft` and `archived` product images return `404` unless requested by a signed-in admin.
 
 Verification commands:
 
@@ -108,6 +136,6 @@ Health check endpoint:
 
 1. Push the repository to GitHub and import it into [Vercel](https://vercel.com) (Hobby tier).
 2. **Function Region:** `vercel.json` sets `"regions": ["sin1"]` (Singapore) to match the Neon Singapore region and minimize database latency. You can also confirm this in **Vercel Project Settings → Functions → Function Region (`sin1`)**.
-3. Add all 6 environment variables from the table above in **Vercel Project Settings → Environment Variables**.
+3. Add all environment variables from the table above in **Vercel Project Settings → Environment Variables**.
 4. Deploy. Once live, add your production domain to Google OAuth **Authorized JavaScript origins** and **Authorized redirect URIs** (`https://<your-domain>/api/auth/callback/google`).
 5. Verify `https://<your-domain>/api/health` returns `{"status":"ok"}`.

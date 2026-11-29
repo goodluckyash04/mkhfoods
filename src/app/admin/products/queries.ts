@@ -11,8 +11,14 @@ import {
 } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  getPrimaryImagesMetaForProducts,
+  type ProductImageMeta,
+} from "@/db/images";
+import {
   categories,
   priceHistory,
+  productImages,
+  productOptions,
   products,
   productTags,
   productVariants,
@@ -25,7 +31,7 @@ export type ProductAvailabilityFilter =
   | "available"
   | "sold_out"
   | "seasonal";
-export type ProductSort = "newest" | "name" | "price_asc" | "price_desc";
+export type ProductSort = "newest" | "name" | "price_asc" | "price_desc" | "order";
 
 export type ProductsQueryParams = {
   status: ProductStatusFilter;
@@ -33,6 +39,8 @@ export type ProductsQueryParams = {
   categoryId: string;
   tagId: string;
   availability: ProductAvailabilityFilter;
+  missingPhoto: boolean;
+  missingDescription: boolean;
   sort: ProductSort;
   page: number;
 };
@@ -44,12 +52,14 @@ export type ProductListItem = {
   status: "draft" | "published" | "archived";
   availability: "available" | "sold_out" | "seasonal";
   badge: "none" | "bestseller" | "must_try" | "new";
+  isFeatured: boolean;
   categoryName: string;
   parentCategoryName: string | null;
   defaultPrice: string | null;
   defaultUnit: string | null;
   variantCount: number;
   tags: Array<{ id: string; name: string; icon: string | null }>;
+  primaryImage: ProductImageMeta | null;
 };
 
 export type StatusCounts = {
@@ -137,11 +147,58 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
   if (params.status !== "all") {
     listConditions.push(eq(products.status, params.status));
   }
+
+  const statusScopedWhere =
+    listConditions.length > 0 ? and(...listConditions) : undefined;
+
+  const [missingCountsRow] = await db
+    .select({
+      missingPhoto: sql<number>`count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM ${productImages} WHERE ${productImages.productId} = ${products.id}))::int`,
+      missingDescription: sql<number>`count(*) FILTER (WHERE length(trim(${products.description})) = 0)::int`,
+    })
+    .from(products)
+    .where(statusScopedWhere);
+
+  const missingCounts = {
+    missingPhoto: missingCountsRow?.missingPhoto ?? 0,
+    missingDescription: missingCountsRow?.missingDescription ?? 0,
+  };
+
+  if (params.missingPhoto) {
+    listConditions.push(
+      sql`NOT EXISTS (SELECT 1 FROM ${productImages} WHERE ${productImages.productId} = ${products.id})`,
+    );
+  }
+  if (params.missingDescription) {
+    listConditions.push(sql`length(trim(${products.description})) = 0`);
+  }
+
   const listWhere =
     listConditions.length > 0 ? and(...listConditions) : undefined;
 
+  const matchingRows = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(listWhere)
+    .orderBy(desc(products.createdAt), asc(products.name))
+    .limit(500);
+
+  const matchingIds = matchingRows.map((r) => r.id);
   const totalMatching =
-    params.status === "all" ? counts.all : counts[params.status];
+    params.missingPhoto || params.missingDescription
+      ? matchingIds.length === 500
+        ? Number(
+            (
+              await db
+                .select({ count: sql<number>`count(*)::int` })
+                .from(products)
+                .where(listWhere)
+            )[0]?.count ?? 500,
+          )
+        : matchingIds.length
+      : params.status === "all"
+        ? counts.all
+        : counts[params.status];
   const totalPages = Math.max(1, Math.ceil(totalMatching / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, params.page), totalPages);
   const offset = (currentPage - 1) * PAGE_SIZE;
@@ -160,6 +217,8 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
           desc(sql`COALESCE(${productVariants.price}, 0)`),
           asc(products.name),
         ];
+      case "order":
+        return [asc(products.sortOrder), asc(products.name)];
       case "newest":
       default:
         return [desc(products.createdAt), asc(products.name)];
@@ -174,6 +233,7 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
       status: products.status,
       availability: products.availability,
       badge: products.badge,
+      isFeatured: products.isFeatured,
       categoryId: products.categoryId,
       defaultPrice: productVariants.price,
       defaultUnit: productVariants.unit,
@@ -193,7 +253,7 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
 
   const productIds = productRows.map((p) => p.id);
 
-  const [variantCountsRows, tagJoinRows] =
+  const [variantCountsRows, tagJoinRows, primaryImageMap] =
     productIds.length > 0
       ? await Promise.all([
           db
@@ -215,8 +275,9 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
             .innerJoin(tags, eq(productTags.tagId, tags.id))
             .where(inArray(productTags.productId, productIds))
             .orderBy(asc(tags.sortOrder), asc(tags.name)),
+          getPrimaryImagesMetaForProducts(productIds),
         ])
-      : [[], []];
+      : [[], [], new Map<string, ProductImageMeta>()];
 
   const variantCountMap = new Map<string, number>();
   for (const row of variantCountsRows) {
@@ -245,18 +306,22 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
       status: row.status,
       availability: row.availability,
       badge: row.badge,
+      isFeatured: row.isFeatured,
       categoryName: cat?.name ?? "Uncategorized",
       parentCategoryName: parent?.name ?? null,
       defaultPrice: row.defaultPrice,
       defaultUnit: row.defaultUnit,
       variantCount: variantCountMap.get(row.id) ?? 0,
       tags: productTagsMap.get(row.id) ?? [],
+      primaryImage: primaryImageMap.get(row.id) ?? null,
     };
   });
 
   return {
     items,
     counts,
+    missingCounts,
+    matchingIds,
     totalMatching,
     totalPages,
     currentPage,
@@ -302,7 +367,7 @@ export async function getProductForEdit(productId: string) {
     return null;
   }
 
-  const [variants, tagLinks] = await Promise.all([
+  const [variants, tagLinks, options] = await Promise.all([
     db
       .select()
       .from(productVariants)
@@ -312,6 +377,11 @@ export async function getProductForEdit(productId: string) {
       .select({ tagId: productTags.tagId })
       .from(productTags)
       .where(eq(productTags.productId, product.id)),
+    db
+      .select()
+      .from(productOptions)
+      .where(eq(productOptions.productId, product.id))
+      .orderBy(asc(productOptions.sortOrder)),
   ]);
 
   const variantIds = variants.map((v) => v.id);
@@ -352,6 +422,13 @@ export async function getProductForEdit(productId: string) {
       isDefault: v.isDefault,
       isAvailable: v.isAvailable,
       priceHistory: historyByVariant.get(v.id) ?? [],
+    })),
+    options: options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      extraPrice: o.extraPrice,
+      pricingMode: o.pricingMode,
+      isAvailable: o.isAvailable,
     })),
   };
 }

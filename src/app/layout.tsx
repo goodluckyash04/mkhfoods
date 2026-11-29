@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import { Toaster } from "sonner";
-import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
+import { getPublicBusinessSettings } from "@/lib/catalog/queries";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -11,13 +11,16 @@ const poppins = Poppins({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: BRAND_NAME,
-    template: `%s | ${BRAND_NAME}`,
-  },
-  description: BRAND_TAGLINE,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getPublicBusinessSettings();
+  return {
+    title: {
+      default: settings.name,
+      template: `%s | ${settings.name}`,
+    },
+    description: settings.metaDescription || settings.tagline,
+  };
+}
 
 export default function RootLayout({
   children,
