@@ -232,8 +232,8 @@
 - [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ### Chunk 6 — Admin dashboard (`/admin`)
-- [ ] Dashboard summary cards, recently edited products, recent price changes, storage usage, settings status, and quick actions
-- [ ] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+- [x] Dashboard summary cards, recently edited products, recent price changes, storage usage, settings status, and quick actions
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ### Chunk 7 — PWA
 - [ ] Web App Manifest, hand-written `public/sw.js` (stale-while-revalidate for catalog/images, never cache `/admin`/`/login`/`/api`), `/offline` page, install prompt, and offline basket behavior
