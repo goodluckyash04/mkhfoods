@@ -173,24 +173,24 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
     };
   }, [mobileSearchOpen]);
 
-  // Auto-hide mobile sticky chrome on downward scroll, show on upward scroll / near top
+  // Auto-hide mobile category chips on downward scroll (transform-only, zero layout shift)
   useEffect(() => {
     lastScrollYRef.current = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
       setDesktopScrolled(y > 60);
 
-      if (mobileSearchOpen || y < 44) {
+      if (mobileSearchOpen || y < 48) {
         setMobileChromeHidden(false);
         lastScrollYRef.current = y;
         return;
       }
 
       const delta = y - lastScrollYRef.current;
-      if (delta > 10) {
+      if (delta > 16 && y > 80) {
         setMobileChromeHidden(true);
         lastScrollYRef.current = y;
-      } else if (delta < -6) {
+      } else if (delta < -12) {
         setMobileChromeHidden(false);
         lastScrollYRef.current = y;
       }
@@ -826,11 +826,11 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
   const brandLogo = brand?.logoSrc ?? null;
 
   return (
-    <div className="space-y-3 md:space-y-4">
+    <div>
       <Suspense fallback={null}>
         <CatalogUrlSync onQueryStringChange={setUrlQueryString} />
       </Suspense>
-      {/* MOBILE (< 768px): Sticky 48px bar (Search & Filters always accessible) + auto-hiding 40px category chips */}
+      {/* MOBILE (< 768px): Sticky 48px bar (Search & Filters always accessible) */}
       <div className="sticky top-0 z-30 -mx-4 border-b border-border/80 bg-surface/95 px-4 backdrop-blur-md md:hidden [@media(max-height:480px)]:static">
         {/* Top bar (48 px max) */}
         <div className="flex h-12 items-center justify-between gap-2 [@media(max-height:480px)]:h-11">
@@ -963,13 +963,15 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
             </>
           )}
         </div>
+      </div>
 
-        {/* Category chips row (40 px) directly under top bar — hides when scrolling down */}
+      {/* MOBILE Category chips row (40 px) — transform-only auto-hide behind top bar (zero layout shift) */}
+      {catalog.categories.length > 0 && filters.sort === "recommended" && (
         <div
-          className={`transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none ${
+          className={`sticky top-12 z-20 -mx-4 border-b border-border/70 bg-surface/95 px-4 backdrop-blur-md transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none md:hidden [@media(max-height:480px)]:static [@media(max-height:480px)]:top-11 ${
             mobileChromeHidden && !mobileSearchOpen
-              ? "pointer-events-none max-h-0 overflow-hidden opacity-0"
-              : "max-h-12 opacity-100"
+              ? "pointer-events-none -translate-y-full opacity-0"
+              : "translate-y-0 opacity-100"
           }`}
         >
           {renderCategoryChipsNav(
@@ -979,7 +981,7 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
             true,
           )}
         </div>
-      </div>
+      )}
 
       {/* DESKTOP & TABLET (>= 768px): Sticky Toolbar Row + Category Chips (Search & Filters accessible anywhere) */}
       <div
@@ -1140,14 +1142,15 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
         )}
       </div>
 
-      {/* Removable active filter chips (desktop) */}
-      {renderActiveChips(false)}
+      <div className="mt-3 space-y-3 md:mt-4 md:space-y-4">
+        {/* Removable active filter chips (desktop) */}
+        {renderActiveChips(false)}
 
-      {/* MOBILE Scroll-Away Active Chips Row */}
-      {renderActiveChips(true)}
+        {/* MOBILE Scroll-Away Active Chips Row */}
+        {renderActiveChips(true)}
 
-      {/* Catalog Sections / Results (full width, no permanent sidebar) */}
-      <div className="min-w-0">
+        {/* Catalog Sections / Results (full width, no permanent sidebar) */}
+        <div className="min-w-0">
         {filteredProducts.length === 0 ? (
           <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-xs sm:p-14">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-muted text-brand-to">
@@ -1282,6 +1285,7 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
             })}
           </div>
         )}
+        </div>
       </div>
 
       {/* Smooth Mobile Bottom Sheet Filters & Sort */}

@@ -16,28 +16,28 @@ type PublicFooterProps = {
  */
 export function PublicFooter({ settings }: PublicFooterProps) {
   return (
-    <footer className="border-t border-border bg-surface pt-5 pb-16 text-sm text-muted-foreground md:py-5 print:hidden">
-      <Container className="space-y-4">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+    <footer className="border-t border-border bg-surface py-3 text-sm text-muted-foreground sm:py-4 print:hidden">
+      <Container className="space-y-2 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex-nowrap sm:gap-4">
           {/* Logo + small name */}
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+            className="order-1 inline-flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:gap-2.5"
           >
             <Image
               src="/brand/transperent_logo.png"
               alt={settings.name}
               width={32}
               height={32}
-              className="h-8 w-8 rounded-lg object-contain"
+              className="h-6 w-6 shrink-0 rounded-lg object-contain sm:h-8 sm:w-8"
             />
-            <span className="text-sm font-semibold text-foreground sm:text-base">
+            <span className="truncate text-sm font-semibold text-foreground sm:text-base">
               {settings.name}
             </span>
           </Link>
 
-          {/* Contact icon-buttons + compact open/closed chip */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Contact icon-buttons */}
+          <div className="order-3 flex w-full items-center gap-2 sm:order-2 sm:ml-auto sm:w-auto">
             {settings.whatsappNumber && (
               <a
                 href={`https://wa.me/${settings.whatsappNumber}`}
@@ -45,13 +45,13 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
                 title="WhatsApp"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-xs font-medium text-foreground transition-colors after:absolute after:-inset-1 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:h-auto sm:min-h-[38px] sm:w-auto sm:gap-1.5 sm:px-3 sm:py-1.5 sm:after:hidden"
               >
                 <MessageCircle
                   className="h-4 w-4 text-emerald-600"
                   aria-hidden="true"
                 />
-                <span>WhatsApp</span>
+                <span className="hidden sm:inline">WhatsApp</span>
               </a>
             )}
 
@@ -60,10 +60,10 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 href={`tel:+${settings.phonePrimary}`}
                 aria-label="Call"
                 title="Call"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-xs font-medium text-foreground transition-colors after:absolute after:-inset-1 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:h-auto sm:min-h-[38px] sm:w-auto sm:gap-1.5 sm:px-3 sm:py-1.5 sm:after:hidden"
               >
                 <Phone className="h-4 w-4 text-brand-to" aria-hidden="true" />
-                <span>Call</span>
+                <span className="hidden sm:inline">Call</span>
               </a>
             )}
 
@@ -74,10 +74,10 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 rel="noopener noreferrer"
                 aria-label="Find us on Google Maps"
                 title="Find us"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-xs font-medium text-foreground transition-colors after:absolute after:-inset-1 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:h-auto sm:min-h-[38px] sm:w-auto sm:gap-1.5 sm:px-3 sm:py-1.5 sm:after:hidden"
               >
                 <MapPin className="h-4 w-4 text-brand-to" aria-hidden="true" />
-                <span>Find us</span>
+                <span className="hidden sm:inline">Find us</span>
               </a>
             )}
 
@@ -88,7 +88,7 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 rel="noopener noreferrer"
                 aria-label="Instagram"
                 title="Instagram"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors after:absolute after:-inset-1 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:h-[38px] sm:w-[38px] sm:after:hidden"
               >
                 <svg
                   className="h-4 w-4 text-brand-to"
@@ -106,12 +106,16 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 </svg>
               </a>
             )}
+          </div>
 
+          {/* Compact open/closed chip */}
+          <div className="order-2 shrink-0 sm:order-3">
             <OpenStatusBadge
               hours={settings.openingHours}
               timezone={settings.timezone}
+              compactOnMobile
               popoverPlacement="top"
-              popoverAlign="responsive"
+              popoverAlign="right"
             />
           </div>
         </div>
