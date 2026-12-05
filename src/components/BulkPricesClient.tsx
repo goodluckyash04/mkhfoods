@@ -1,17 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   Eye,
   History,
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import {
   applyBulkPriceUpdateAction,
   previewBulkPriceUpdateAction,
@@ -151,23 +150,12 @@ export function BulkPricesClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/admin/products"
-          aria-label="Back to products"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Bulk Price Update
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Preview changes before applying. Undo is available for 7 days.
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        backHref="/admin/products"
+        backLabel="Back to products"
+        title="Bulk Price Update"
+        description="Preview changes before applying. Undo is available for 7 days."
+      />
 
       {/* Config Form */}
       <form

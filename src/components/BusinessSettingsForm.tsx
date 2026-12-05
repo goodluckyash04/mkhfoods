@@ -2,8 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { saveBusinessSettingsAction } from "@/app/admin/settings/actions";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicNoticeBanner } from "@/components/PublicNoticeBanner";
 import {
@@ -75,16 +77,18 @@ export function BusinessSettingsForm({
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Business Settings
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Configure public branding, contact details, opening hours, enquiry
-          options, notice banner, and SEO.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Business Settings"
+        description="Configure public branding, contact details, opening hours, enquiry options, notice banner, and SEO."
+        primaryAction={{
+          label: "Export JSON",
+          icon: <Download className="h-4 w-4" />,
+          href: "/admin/settings/export",
+          download: true,
+          variant: "secondary",
+        }}
+      />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* 1. Business */}

@@ -2,10 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import { useEnquiryBasket } from "@/components/EnquiryBasketContext";
 import { ProductImage } from "@/components/ProductImage";
-import { formatINR, computeLine, formatQty, optionLabel, stepFor } from "@/lib/catalog/basket";
+import {
+  computeLine,
+  formatINR,
+  formatQty,
+  optionLabel,
+  stepFor,
+} from "@/lib/catalog/basket";
 import { pickDisplayPrice } from "@/lib/catalog/filters";
 import type { PublicCatalogProduct } from "@/lib/catalog/queries";
 import {
@@ -45,6 +51,7 @@ export function CatalogProductCard({
     defaultVariant?.label ?? "",
   );
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
+  const [priceInteracted, setPriceInteracted] = useState(false);
 
   const activeVariant = pickDisplayPrice(
     product,
@@ -80,6 +87,7 @@ export function CatalogProductCard({
     selectedOptionIds.includes(o.id),
   );
   const toggleOption = (id: string) => {
+    setPriceInteracted(true);
     setSelectedOptionIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
@@ -97,6 +105,10 @@ export function CatalogProductCard({
       !isSoldOut &&
       activeVariant.isAvailable,
   );
+  const showDisabledSoldOutBtn = Boolean(
+    basket?.acceptingEnquiries &&
+      (isSoldOut || (activeVariant && !activeVariant.isAvailable)),
+  );
   const isSeasonal = product.availability === "seasonal";
   const detailHref = backQueryString
     ? `/catalog/${product.slug}?from=${encodeURIComponent(backQueryString)}`
@@ -106,25 +118,137 @@ export function CatalogProductCard({
     .filter((n): n is string => Boolean(n && n.trim()))
     .join(" · ");
 
-  const minOrderNum = activeVariant
-    ? Number.parseFloat(activeVariant.minOrderQty)
-    : 1;
-
   const isList = viewMode === "list";
+  const hasMultipleVariants = product.variants.length > 1;
+  const hasOptions = availableOptions.length > 0 && Boolean(activeVariant);
+
+  const visibleTags = product.tags.slice(0, 2);
+  const extraTagCount = Math.max(0, product.tags.length - 2);
+
+  const pricing = activeVariant
+    ? (() => {
+        const { min, step } = stepFor(
+          activeVariant.minOrderQty,
+          activeVariant.unit,
+        );
+        const displayQty = qtyInBasket > 0 ? qtyInBasket : min;
+        const lineCalc = computeLine(
+          activeVariant.price,
+          displayQty,
+          selectedOptions,
+          activeDiscount,
+        );
+        const origCalc = activeDiscount
+          ? computeLine(
+              activeVariant.price,
+              displayQty,
+              selectedOptions,
+              null,
+            )
+          : null;
+        return { min, step, lineCalc, origCalc };
+      })()
+    : null;
+
+  function renderCompactAddControl() {
+    if (!activeVariant || !basket || !pricing) return null;
+    if (!canAdd && !showDisabledSoldOutBtn) return null;
+
+    if (showDisabledSoldOutBtn) {
+      return (
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className="inline-flex h-8.5 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-border bg-surface-muted px-3 text-xs font-medium text-muted-foreground sm:h-9"
+        >
+          {isSoldOut ? "Sold out" : "Unavailable"}
+        </button>
+      );
+    }
+
+    if (qtyInBasket <= 0) {
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            basket.addItem(
+              product.slug,
+              activeVariant.label,
+              pricing.min,
+              selectedOptionIds,
+            )
+          }
+          className="relative inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full border border-brand-to/40 bg-brand-from/10 px-3 text-xs font-semibold text-brand-to transition-colors hover:bg-brand-to hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from motion-reduce:transform-none motion-reduce:transition-none after:absolute after:-inset-x-1 after:-inset-y-1 after:content-[''] md:h-9 md:after:hidden"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Add</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="inline-flex h-[34px] shrink-0 items-center gap-0.5 rounded-full border border-brand-to/60 bg-brand-from/10 px-1 md:h-9">
+        <button
+          type="button"
+          onClick={() => {
+            const next = qtyInBasket - pricing.step;
+            if (next < pricing.min) {
+              basket.removeItem(
+                product.slug,
+                activeVariant.label,
+                selectedOptionIds,
+              );
+            } else {
+              basket.updateQty(
+                product.slug,
+                activeVariant.label,
+                next,
+                selectedOptionIds,
+              );
+            }
+          }}
+          aria-label={`Decrease ${product.name} quantity`}
+          className="relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-brand-to transition-colors hover:bg-brand-to/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from after:absolute after:-inset-1.5 after:content-[''] md:after:hidden"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <span className="min-w-[1.75rem] px-0.5 text-center text-xs font-semibold whitespace-nowrap text-brand-to">
+          {formatQty(qtyInBasket)}
+          <span className="hidden sm:inline"> {activeVariant.unit}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            basket.updateQty(
+              product.slug,
+              activeVariant.label,
+              qtyInBasket + pricing.step,
+              selectedOptionIds,
+            )
+          }
+          aria-label={`Increase ${product.name} quantity`}
+          className="relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-brand-to transition-colors hover:bg-brand-to/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from after:absolute after:-inset-1.5 after:content-[''] md:after:hidden"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <article
-      className={`group flex overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md ${
-        isList ? "flex-col sm:flex-row" : "flex-col"
-      }`}
+      className={`group flex h-full w-full min-w-0 rounded-2xl border border-border bg-surface shadow-xs transition-shadow duration-200 hover:shadow-md motion-reduce:transition-none ${
+        isList ? "flex-row items-center gap-3 p-2.5 sm:gap-4 sm:p-3" : "max-w-[280px] flex-col"
+      } ${isSoldOut ? "opacity-80" : ""}`}
     >
-      {/* Thumbnail */}
+      {/* 4:3 rounded-xl image */}
       <Link
         href={detailHref}
-        className={`relative block overflow-hidden bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from ${
+        className={`relative block overflow-hidden rounded-xl bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from focus-visible:ring-offset-2 ${
           isList
-            ? "aspect-4/3 w-full shrink-0 sm:w-52 md:w-60"
-            : "aspect-4/3 w-full"
+            ? "h-16 w-16 shrink-0 sm:h-[72px] sm:w-[72px]"
+            : "mx-2 mt-2 aspect-4/3"
         }`}
       >
         <ProductImage
@@ -132,115 +256,153 @@ export function CatalogProductCard({
           productName={product.name}
           size="thumb"
           priority={priority}
-          width={400}
-          height={300}
-          className={`h-full w-full object-cover text-3xl transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none ${
-            isSoldOut ? "opacity-65 grayscale-[30%]" : ""
+          width={320}
+          height={240}
+          className={`h-full w-full object-cover text-2xl transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none ${
+            isSoldOut ? "opacity-55 grayscale-[35%]" : ""
           }`}
         />
 
-        {product.badge !== "none" && (
-          <span className="brand-gradient-bg absolute top-2 left-2 rounded-lg px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white shadow-sm sm:top-2.5 sm:left-2.5 sm:px-2.5 sm:py-1 sm:text-[11px]">
-            {BADGE_LABELS[product.badge]}
-          </span>
-        )}
+        {/* Small non-overlapping ribbons (11-12px) */}
+        {!isList && (product.badge !== "none" || (discountPrice && !isSoldOut)) && (
+          <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-10 flex flex-wrap items-start justify-between gap-1">
+            {product.badge !== "none" ? (
+              <span className="brand-gradient-bg max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-white shadow-xs">
+                {BADGE_LABELS[product.badge]}
+              </span>
+            ) : (
+              <span aria-hidden="true" />
+            )}
 
-        {discountPrice && !isSoldOut && (
-          <span className="absolute top-2 right-2 rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-sm sm:top-2.5 sm:right-2.5 sm:px-2.5 sm:py-1 sm:text-[11px]">
-            {discountPrice.label}
-          </span>
-        )}
-
-        {isSoldOut && (
-          <div className="absolute inset-0 flex items-center justify-center bg-foreground/45">
-            <span className="rounded-xl bg-surface px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-foreground shadow-sm">
-              Sold out
-            </span>
+            {discountPrice && !isSoldOut && (
+              <span className="max-w-full truncate rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-semibold leading-tight text-white shadow-xs">
+                {discountPrice.label}
+              </span>
+            )}
           </div>
         )}
 
-        {!isSoldOut && isSeasonal && (
-          <span className="absolute right-2.5 bottom-2.5 rounded-lg bg-surface/95 px-2 py-0.5 text-[11px] font-semibold text-brand-to shadow-xs">
+        {isSoldOut && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-foreground/45">
+            {!isList && (
+              <span className="rounded-lg bg-surface px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-foreground shadow-xs">
+                Sold out
+              </span>
+            )}
+          </div>
+        )}
+
+        {!isList && !isSoldOut && isSeasonal && (
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 rounded-md bg-surface/95 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-brand-to shadow-xs">
             Seasonal
           </span>
         )}
       </Link>
 
-      {/* Content */}
-      <div className="flex flex-1 flex-col justify-between gap-3 p-3 sm:p-4">
-        <div className="space-y-2">
-          <div>
-            <Link
-              href={detailHref}
-              className="block text-base font-semibold leading-snug text-foreground hover:text-brand-to focus-visible:outline-none focus-visible:underline"
-            >
-              {product.name}
-            </Link>
-            {secondaryNames && (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {secondaryNames}
-              </p>
-            )}
-          </div>
+      {/* Content in exact hierarchy: name, local name, description, tag chips, variants/options, price row */}
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          isList ? "gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4" : "justify-between gap-2 p-2.5 sm:p-3"
+        }`}
+      >
+        <div className="min-w-0 space-y-1">
+          {/* 1. Name (15px medium, max 2 lines) */}
+          <Link
+            href={detailHref}
+            className="line-clamp-2 text-[15px] font-medium leading-snug text-foreground transition-colors hover:text-brand-to focus-visible:outline-none focus-visible:underline"
+          >
+            {product.name}
+          </Link>
 
-          {product.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {product.tags.map((tag) => {
+          {/* 2. Local-language name (12px muted, only if present) */}
+          {secondaryNames && (
+            <p className="line-clamp-1 text-xs leading-snug text-muted-foreground">
+              {secondaryNames}
+            </p>
+          )}
+
+          {/* 3. Description (13px muted, clamped 2 lines, shown when present) */}
+          {product.description && (
+            <p
+              className={`text-[13px] leading-snug text-muted-foreground ${
+                isList ? "line-clamp-1" : "line-clamp-2"
+              }`}
+            >
+              {product.description}
+            </p>
+          )}
+
+          {/* 4. Tag chips (soft borderless metadata pills, max 2 + "+N") */}
+          {!isList && visibleTags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              {visibleTags.map((tag) => {
                 const Icon = getTagIcon(tag.icon);
                 return (
                   <span
                     key={tag.slug}
-                    className="inline-flex items-center gap-1 rounded-md bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
+                    className="inline-flex items-center gap-1 rounded-full bg-surface-muted/90 px-2 py-0.5 text-[11px] font-normal leading-tight text-muted-foreground"
                   >
-                    <Icon className="h-3 w-3 text-brand-to" aria-hidden="true" />
-                    {tag.name}
+                    <Icon
+                      className="h-3 w-3 shrink-0 text-muted-foreground/80"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{tag.name}</span>
                   </span>
                 );
               })}
+              {extraTagCount > 0 && (
+                <span
+                  title={product.tags
+                    .slice(2)
+                    .map((t) => t.name)
+                    .join(", ")}
+                  className="inline-flex items-center rounded-full bg-surface-muted/90 px-2 py-0.5 text-[11px] font-normal leading-tight text-muted-foreground"
+                >
+                  +{extraTagCount}
+                </span>
+              )}
             </div>
           )}
 
-          {product.description && (
-            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {product.description}
-            </p>
-          )}
-        </div>
-
-        {/* Variant Switcher & Price */}
-        <div className="space-y-2.5 border-t border-border/70 pt-3">
-          {product.variants.length > 1 && (
-            <div
-              role="group"
-              aria-label={`Variants for ${product.name}`}
-              className="flex flex-wrap gap-1.5"
-            >
-              {product.variants.map((v) => {
-                const active = activeVariant?.label === v.label;
-                return (
-                  <button
-                    key={v.label}
-                    type="button"
-                    onClick={() => setSelectedLabel(v.label)}
-                    aria-pressed={active}
-                    className={
-                      active
-                        ? "brand-gradient-bg min-h-[36px] cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:min-h-[32px]"
-                        : "min-h-[36px] cursor-pointer rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:min-h-[32px]"
-                    }
-                  >
-                    {v.label}
-                  </button>
-                );
-              })}
+          {/* Variant unified segmented switcher ONLY when > 1 variant */}
+          {hasMultipleVariants && (
+            <div className="pt-1">
+              <div
+                role="group"
+                aria-label={`Variants for ${product.name}`}
+                className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-border bg-surface-muted/80 p-0.5"
+              >
+                {product.variants.map((v) => {
+                  const active = activeVariant?.label === v.label;
+                  return (
+                    <button
+                      key={v.label}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLabel(v.label);
+                        setPriceInteracted(true);
+                      }}
+                      aria-pressed={active}
+                      className={`relative inline-flex cursor-pointer items-center rounded-md px-2.5 py-1 text-[11px] leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from motion-reduce:transition-none after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] md:after:hidden ${
+                        active
+                          ? "bg-surface font-semibold text-foreground shadow-xs ring-1 ring-brand-to/40"
+                          : "font-medium text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          {availableOptions.length > 0 && activeVariant && (
+          {/* Extra-price add-on option chips ONLY when options exist */}
+          {hasOptions && activeVariant && (
             <div
               role="group"
-              aria-label={`Add-on options for ${product.name}`}
-              className="flex flex-wrap gap-1.5"
+              aria-label={`Options for ${product.name}`}
+              className="flex flex-wrap items-center gap-1 pt-0.5"
             >
               {availableOptions.map((opt) => {
                 const selected = selectedOptionIds.includes(opt.id);
@@ -251,171 +413,70 @@ export function CatalogProductCard({
                     disabled={isSoldOut}
                     onClick={() => toggleOption(opt.id)}
                     aria-pressed={selected}
-                    className={
+                    className={`relative inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] md:after:hidden ${
                       selected
-                        ? "min-h-[36px] cursor-pointer rounded-lg border border-brand-to bg-brand-to/10 px-2.5 py-1 text-[11px] font-semibold text-brand-to focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from disabled:opacity-50 sm:min-h-[32px]"
-                        : "min-h-[36px] cursor-pointer rounded-lg border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from disabled:opacity-50 sm:min-h-[32px]"
-                    }
+                        ? "border border-brand-to bg-brand-from/10 font-semibold text-brand-to"
+                        : "border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+                    }`}
                   >
-                    {optionLabel(opt, activeVariant.unit)}
+                    {selected && (
+                      <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">
+                      {optionLabel(opt, activeVariant.unit)}
+                    </span>
                   </button>
                 );
               })}
             </div>
           )}
+        </div>
 
-          {activeVariant && (
-            <div className="space-y-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                {(() => {
-                  const { min } = stepFor(
-                    activeVariant.minOrderQty,
-                    activeVariant.unit,
-                  );
-                  const displayQty = qtyInBasket > 0 ? qtyInBasket : min;
-                  const lineCalc = computeLine(
-                    activeVariant.price,
-                    displayQty,
-                    selectedOptions,
-                    activeDiscount,
-                  );
-                  const origCalc = activeDiscount
-                    ? computeLine(
-                        activeVariant.price,
-                        displayQty,
-                        selectedOptions,
-                        null,
-                      )
-                    : null;
-                  const flatSum = selectedOptions
-                    .filter((o) => o.pricingMode === "flat")
-                    .reduce(
-                      (sum, o) =>
-                        sum +
-                        Math.round((Number.parseFloat(o.extraPrice) || 0) * 100),
-                      0,
-                    );
-
-                  return (
-                    <div className="flex flex-wrap items-baseline gap-1.5">
-                      {origCalc && !isSoldOut && (
-                        <span className="text-xs font-medium text-muted-foreground line-through">
-                          {formatINR(origCalc.unitPaise)}
-                        </span>
-                      )}
-                      <span
-                        className={
-                          isSoldOut
-                            ? "text-base font-semibold text-muted-foreground line-through"
-                            : "text-base font-bold text-foreground sm:text-lg"
-                        }
-                      >
-                        {formatINR(lineCalc.unitPaise)}{" "}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          / {activeVariant.unit}
-                        </span>
-                      </span>
-                      {flatSum > 0 && (
-                        <span className="text-[11px] font-medium text-brand-to">
-                          +{formatINR(flatSum)} flat
-                        </span>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {Number.isFinite(minOrderNum) && minOrderNum > 1 && (
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Min {activeVariant.minOrderQty.replace(/\.00$/, "")}
+        {/* 5. Price Row + Right-aligned compact pill Add / Stepper */}
+        {activeVariant && pricing && (
+          <div
+            className={`flex items-center justify-between gap-2 ${
+              isList ? "shrink-0 sm:gap-3" : "mt-auto border-t border-border/60 pt-2"
+            }`}
+          >
+            <div
+              key={
+                priceInteracted
+                  ? `${activeVariant.label}-${selectedOptionIds.join(",")}`
+                  : "initial"
+              }
+              className={`min-w-0 ${priceInteracted ? "animate-price-pop" : ""}`}
+            >
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <span
+                  className={
+                    isSoldOut
+                      ? "text-base font-semibold text-muted-foreground line-through"
+                      : "text-base font-semibold tracking-tight text-foreground"
+                  }
+                >
+                  {formatINR(pricing.lineCalc.unitPaise)}
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  / {activeVariant.unit}
+                </span>
+                {pricing.origCalc && !isSoldOut && (
+                  <span className="text-xs font-normal text-muted-foreground line-through">
+                    {formatINR(pricing.origCalc.unitPaise)}
                   </span>
                 )}
               </div>
-
               {activeDiscount && !isSoldOut && (
-                <p className="text-[11px] font-medium text-emerald-700">
+                <p className="truncate text-[11px] font-medium text-emerald-700">
                   {activeDiscount.name}
                   {discountCountdown ? ` · ${discountCountdown}` : ""}
                 </p>
               )}
             </div>
-          )}
 
-          {canAdd && activeVariant && basket && (
-            <div className="pt-1">
-              {(() => {
-                const { min, step } = stepFor(
-                  activeVariant.minOrderQty,
-                  activeVariant.unit,
-                );
-                if (qtyInBasket <= 0) {
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        basket.addItem(
-                          product.slug,
-                          activeVariant.label,
-                          min,
-                          selectedOptionIds,
-                        )
-                      }
-                      className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1 rounded-xl border border-brand-to/40 bg-brand-from/10 px-3 py-2 text-xs font-semibold text-brand-to transition-colors hover:bg-brand-to hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add
-                    </button>
-                  );
-                }
-                return (
-                  <div className="flex items-center justify-between rounded-xl border border-brand-to/60 bg-brand-from/10 px-1.5 py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = qtyInBasket - step;
-                        if (next < min) {
-                          basket.removeItem(
-                            product.slug,
-                            activeVariant.label,
-                            selectedOptionIds,
-                          );
-                        } else {
-                          basket.updateQty(
-                            product.slug,
-                            activeVariant.label,
-                            next,
-                            selectedOptionIds,
-                          );
-                        }
-                      }}
-                      aria-label={`Decrease ${product.name} quantity`}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-brand-to transition-colors hover:bg-brand-to/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
-                    >
-                      <Minus className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="text-xs font-bold text-brand-to">
-                      {formatQty(qtyInBasket)} {activeVariant.unit}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        basket.updateQty(
-                          product.slug,
-                          activeVariant.label,
-                          qtyInBasket + step,
-                          selectedOptionIds,
-                        )
-                      }
-                      aria-label={`Increase ${product.name} quantity`}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-brand-to transition-colors hover:bg-brand-to/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-        </div>
+            {renderCompactAddControl()}
+          </div>
+        )}
       </div>
     </article>
   );

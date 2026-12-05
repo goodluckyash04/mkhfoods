@@ -2,21 +2,22 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  MessageCircle,
-  Phone,
-  ShoppingBag,
-  Sparkles,
-  Tag as TagIcon,
-} from "lucide-react";
+import { ArrowRight, MessageCircle, Sparkles, Tag as TagIcon } from "lucide-react";
 import { CatalogProductCard } from "@/components/CatalogProductCard";
+import { ProductImage } from "@/components/ProductImage";
 import type { PublicBusinessSettings } from "@/lib/business-hours";
+import { formatINR } from "@/lib/catalog/basket";
+import { pickDisplayPrice } from "@/lib/catalog/filters";
 import type {
   PublicCatalogData,
   PublicCatalogProduct,
+  PublicImageMeta,
 } from "@/lib/catalog/queries";
-import { activeDiscountFor } from "@/lib/pricing";
+import {
+  activeDiscountFor,
+  effectivePrice,
+  formatDiscountCountdown,
+} from "@/lib/pricing";
 import { useNow } from "@/lib/use-now";
 
 type HomeSectionsClientProps = {
@@ -40,7 +41,6 @@ export function pickRecommendedProducts(
     return featured.slice(0, 8);
   }
 
-  // Fallback: Best Seller badge first, then newest published
   return [...products]
     .sort((a, b) => {
       const aBest = a.badge === "bestseller" ? 1 : 0;
@@ -54,6 +54,14 @@ export function pickRecommendedProducts(
     .slice(0, 8);
 }
 
+/**
+ * Compact public home layout:
+ *   1. Compact hero highlight card (max ~280px on desktop, 40% left image; 16:9 stacked on mobile)
+ *   2. Active Offers strip (compact catalog cards, only when offers are live)
+ *   3. Recommended (scroll-snap row on mobile, 4-5 col grid on desktop, up to 8 compact cards)
+ *   4. Categories grid (auto-fill minmax(180px, 1fr), ~120px height images; hidden when <= 1 category)
+ *   5. Slim single-row "Explore the full menu" strip
+ */
 export function HomeSectionsClient({
   catalog,
   settings,
@@ -76,48 +84,215 @@ export function HomeSectionsClient({
     [catalog.products],
   );
 
-  const categoryCounts = useMemo(() => {
-    const map = new Map<string, number>();
+  const categoryTiles = useMemo(() => {
+    const countMap = new Map<string, number>();
+    const imageMap = new Map<string, PublicImageMeta | null>();
+
     for (const p of catalog.products) {
-      map.set(p.categorySlug, (map.get(p.categorySlug) ?? 0) + 1);
+      countMap.set(p.categorySlug, (countMap.get(p.categorySlug) ?? 0) + 1);
+      if (!imageMap.get(p.categorySlug) && p.primaryImage) {
+        imageMap.set(p.categorySlug, p.primaryImage);
+      }
     }
-    return map;
-  }, [catalog.products]);
+
+    return catalog.categories.map((cat) => ({
+      slug: cat.slug,
+      name: cat.name,
+      count: countMap.get(cat.slug) ?? 0,
+      image: imageMap.get(cat.slug) ?? null,
+    }));
+  }, [catalog.categories, catalog.products]);
+
+  const heroProduct = offerProducts[0] ?? recommendedProducts[0] ?? null;
+  const heroVariant = heroProduct ? pickDisplayPrice(heroProduct) : null;
+  const heroDiscount =
+    now && heroProduct && heroVariant && heroProduct.discounts?.length
+      ? activeDiscountFor(
+          {
+            label: heroVariant.label,
+            price: heroVariant.price,
+            isDefault:
+              heroProduct.variants.find((v) => v.label === heroVariant.label)
+                ?.isDefault ?? true,
+          },
+          heroProduct,
+          heroProduct.discounts,
+          now,
+        )
+      : null;
+  const heroDiscountPrice =
+    heroVariant && heroDiscount
+      ? effectivePrice({ price: heroVariant.price }, heroDiscount)
+      : null;
+  const heroCountdown =
+    now && heroDiscount?.endsAt
+      ? formatDiscountCountdown(heroDiscount.endsAt, now)
+      : null;
 
   const whatsappHref = settings.whatsappNumber
     ? `https://wa.me/${settings.whatsappNumber.replace(/[^\d]/g, "")}`
     : null;
-  const phoneHref = settings.phonePrimary
-    ? `tel:+${settings.phonePrimary.replace(/[^\d]/g, "")}`
-    : null;
 
   return (
-    <div className="space-y-12">
-      {/* Offers Strip (shown first when any offer is active) */}
+    <div className="space-y-8 sm:space-y-10">
+      {/* 1. Compact Hero Card (max ~280px on desktop, 40% left image; 16:9 stacked on mobile) */}
+      <section aria-label="Featured highlight">
+        {heroProduct ? (
+          <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:h-[260px] md:max-h-[280px] md:flex-row">
+            <Link
+              href={`/catalog/${heroProduct.slug}`}
+              className="group relative aspect-video w-full shrink-0 overflow-hidden bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from md:aspect-auto md:h-full md:w-[40%]"
+            >
+              <ProductImage
+                image={heroProduct.primaryImage}
+                productName={heroProduct.name}
+                size="full"
+                priority
+                width={640}
+                height={360}
+                className="h-full w-full object-cover text-4xl transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
+              />
+              {heroDiscountPrice && (
+                <span className="absolute top-2.5 right-2.5 rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-xs">
+                  {heroDiscountPrice.label}
+                </span>
+              )}
+            </Link>
+
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 p-4 md:px-6 md:py-5">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-to">
+                  {heroDiscount
+                    ? `${heroDiscount.name}${heroCountdown ? ` · ${heroCountdown}` : ""}`
+                    : heroProduct.isFeatured
+                      ? `Featured · ${heroProduct.categoryName}`
+                      : heroProduct.categoryName}
+                </p>
+
+                <h1 className="line-clamp-1 text-lg font-bold tracking-tight text-foreground sm:text-xl md:text-2xl">
+                  <Link
+                    href={`/catalog/${heroProduct.slug}`}
+                    className="hover:text-brand-to focus-visible:outline-none focus-visible:underline"
+                  >
+                    {heroProduct.name}
+                  </Link>
+                </h1>
+
+                {heroProduct.description && (
+                  <p className="line-clamp-1 text-xs text-muted-foreground sm:text-sm">
+                    {heroProduct.description}
+                  </p>
+                )}
+              </div>
+
+              {heroVariant && (
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-lg font-semibold text-foreground sm:text-xl">
+                    {formatINR(
+                      Math.round(
+                        Number.parseFloat(
+                          heroDiscountPrice
+                            ? heroDiscountPrice.final
+                            : heroVariant.price,
+                        ) * 100,
+                      ),
+                    )}
+                  </span>
+                  <span className="text-xs text-muted-foreground sm:text-sm">
+                    / {heroVariant.unit}
+                  </span>
+                  {heroDiscountPrice && (
+                    <span className="text-xs font-medium text-muted-foreground line-through sm:text-sm">
+                      {formatINR(
+                        Math.round(Number.parseFloat(heroVariant.price) * 100),
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                <Link
+                  href="/catalog"
+                  className="brand-gradient-bg relative inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from focus-visible:ring-offset-2 sm:text-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] md:after:hidden"
+                >
+                  <span>Browse catalog</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                {whatsappHref && (
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:text-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] md:after:hidden"
+                  >
+                    <MessageCircle
+                      className="h-3.5 w-3.5 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
+            <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              {settings.name}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/catalog"
+                className="brand-gradient-bg inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 sm:text-sm"
+              >
+                Browse catalog
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              {whatsappHref && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+                >
+                  <MessageCircle
+                    className="h-3.5 w-3.5 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                  WhatsApp
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Offers Strip (compact cards, shown only when offers are active) */}
       {offerProducts.length > 0 && (
-        <section aria-labelledby="home-offers-heading" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section aria-labelledby="home-offers-heading" className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                <TagIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <TagIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h2
                 id="home-offers-heading"
-                className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+                className="text-[18px] font-semibold tracking-tight text-foreground"
               >
                 Special Offers
               </h2>
             </div>
             <Link
               href="/catalog?onOffer=1"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-to hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-to hover:underline sm:text-sm"
             >
-              See all offers
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              See all
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
             {offerProducts.map((product, idx) => (
               <CatalogProductCard
                 key={product.slug}
@@ -129,182 +304,107 @@ export function HomeSectionsClient({
         </section>
       )}
 
-      {/* Recommended for You */}
+      {/* 3. Recommended — scroll-snap on mobile, 4-5 col desktop grid, up to 8 compact cards */}
       {recommendedProducts.length > 0 && (
         <section
           aria-labelledby="home-recommended-heading"
-          className="space-y-5"
+          className="space-y-3.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-muted text-brand-to">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-brand-to">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h2
                 id="home-recommended-heading"
-                className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+                className="text-[18px] font-semibold tracking-tight text-foreground"
               >
-                Recommended for you
+                Recommended
               </h2>
             </div>
             <Link
               href="/catalog"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-to hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-to hover:underline sm:text-sm"
             >
-              View all products
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              View all
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+          <div className="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
             {recommendedProducts.map((product, idx) => (
-              <CatalogProductCard
+              <div
                 key={product.slug}
-                product={product}
-                priority={offerProducts.length === 0 && idx < 2}
-              />
+                className="flex w-[168px] shrink-0 snap-start sm:w-auto"
+              >
+                <CatalogProductCard
+                  product={product}
+                  priority={offerProducts.length === 0 && idx < 2}
+                />
+              </div>
             ))}
-          </div>
-
-          <div className="pt-2 text-center">
-            <Link
-              href="/catalog"
-              className="brand-gradient-bg inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
-            >
-              View all products
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
           </div>
         </section>
       )}
 
-      {/* Category Tiles */}
-      {catalog.categories.length > 0 && (
+      {/* 4. Categories — compact ~120px image tiles; hidden when <= 1 category */}
+      {categoryTiles.length > 1 && (
         <section
           aria-labelledby="home-categories-heading"
-          className="space-y-4"
+          className="space-y-3.5"
         >
           <h2
             id="home-categories-heading"
-            className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+            className="text-[18px] font-semibold tracking-tight text-foreground"
           >
-            Browse by Category
+            Categories
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {catalog.categories.map((cat) => {
-              const count = categoryCounts.get(cat.slug) ?? 0;
-              return (
-                <Link
-                  key={cat.slug}
-                  href={`/catalog#cat-${cat.slug}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-xs transition-all hover:border-brand-to/40 hover:shadow-md"
-                >
-                  <span className="text-base font-semibold text-foreground group-hover:text-brand-to">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+            {categoryTiles.map((cat) => (
+              <Link
+                key={cat.slug}
+                href={`/catalog#cat-${cat.slug}`}
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-all hover:border-brand-to/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from motion-reduce:transition-none"
+              >
+                <div className="h-[120px] w-full overflow-hidden bg-surface-muted">
+                  <ProductImage
+                    image={cat.image}
+                    productName={cat.name}
+                    size="thumb"
+                    width={320}
+                    height={160}
+                    className="h-full w-full object-cover text-2xl transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <span className="truncate text-sm font-medium text-foreground group-hover:text-brand-to">
                     {cat.name}
                   </span>
-                  <span className="mt-2 text-xs text-muted-foreground">
-                    {count} {count === 1 ? "item" : "items"}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {cat.count}
                   </span>
-                </Link>
-              );
-            })}
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
       )}
 
-      {/* How to Order */}
+      {/* 5. Slim single-row CTA */}
       <section
-        aria-labelledby="home-howto-heading"
-        className="rounded-2xl border border-border bg-surface p-6 shadow-xs sm:p-8"
+        aria-label="Open full catalog"
+        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-2xs sm:px-5 sm:py-3"
       >
-        <h2
-          id="home-howto-heading"
-          className="text-lg font-bold tracking-tight text-foreground sm:text-xl"
+        <p className="text-sm font-medium text-foreground sm:text-base">
+          Explore the full menu
+        </p>
+        <Link
+          href="/catalog"
+          className="brand-gradient-bg relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white shadow-2xs transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:text-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] md:after:hidden"
         >
-          How to Order
-        </h2>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl bg-surface-muted/50 p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-to">
-              1. Browse
-            </p>
-            <p className="mt-1 text-sm font-semibold text-foreground">
-              Explore fresh kitchen items
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Pick Regular or Jain variants and optional add-ons.
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface-muted/50 p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-to">
-              2. Add to Basket
-            </p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <ShoppingBag className="h-4 w-4 text-brand-to" aria-hidden="true" />
-              Build your enquiry
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Adjust quantities in kg or pieces and add delivery notes.
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface-muted/50 p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-to">
-              3. Send on WhatsApp
-            </p>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <MessageCircle
-                className="h-4 w-4 text-emerald-600"
-                aria-hidden="true"
-              />
-              Confirm directly with us
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              We confirm availability, final weight, and delivery slot on
-              WhatsApp.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Contact Block */}
-      <section
-        aria-labelledby="home-contact-heading"
-        className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-6 shadow-xs sm:flex-row sm:items-center sm:p-8"
-      >
-        <div className="space-y-1">
-          <h2
-            id="home-contact-heading"
-            className="text-lg font-bold tracking-tight text-foreground"
-          >
-            Questions or bulk orders?
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Reach out directly for custom party trays, festival hampers, or
-            delivery queries.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {whatsappHref && (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              WhatsApp Us
-            </a>
-          )}
-          {phoneHref && (
-            <a
-              href={phoneHref}
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
-            >
-              <Phone className="h-4 w-4 text-brand-to" aria-hidden="true" />
-              Call Now
-            </a>
-          )}
-        </div>
+          <span>Browse catalog</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </section>
     </div>
   );

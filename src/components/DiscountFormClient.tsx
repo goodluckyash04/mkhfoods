@@ -3,9 +3,10 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Eye, Search } from "lucide-react";
+import { AlertTriangle, Eye, Search } from "lucide-react";
 import { toast } from "sonner";
 import { saveDiscountAction } from "@/app/admin/discounts/actions";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import type {
   DiscountFormCategoryOption,
   DiscountFormProductOption,
@@ -324,24 +325,12 @@ export function DiscountFormClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/admin/discounts"
-          aria-label="Back to discounts"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            {isEdit ? "Edit Discount" : "New Discount"}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Times are entered in {timezone}. Base prices and options are never
-            modified.
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        backHref="/admin/discounts"
+        backLabel="Back to discounts"
+        title={isEdit ? "Edit Discount" : "New Discount"}
+        description={`Times are entered in ${timezone}. Base prices and options are never modified.`}
+      />
 
       <div className="space-y-6 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

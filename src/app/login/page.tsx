@@ -68,7 +68,7 @@ async function LoginContent() {
 export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader showPublicControls={false} />
       <main className="flex flex-1 items-center py-10 sm:py-16">
         <Container>
           <Suspense

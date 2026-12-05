@@ -171,6 +171,9 @@ export const products = pgTable(
     index("products_status_idx").on(table.status),
     index("products_category_idx").on(table.categoryId),
     index("products_sort_order_idx").on(table.sortOrder),
+    index("products_availability_idx").on(table.availability),
+    index("products_updated_at_idx").on(table.updatedAt),
+    index("products_name_lower_idx").on(sql`lower(${table.name})`),
     check(
       "products_perishable_shelf_life_check",
       sql`NOT ${table.isPerishable} OR (${table.shelfLifeDays} IS NOT NULL AND ${table.shelfLifeDays} > 0)`,

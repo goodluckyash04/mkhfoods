@@ -537,16 +537,16 @@ export function ProductForm({
     <div className="space-y-6">
       {/* Top Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href={safeReturnTo}
             aria-label="Back to products"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground sm:h-10 sm:w-10"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               {isEdit ? "Edit Product" : "New Product"}
             </h1>
             {isDirty && (

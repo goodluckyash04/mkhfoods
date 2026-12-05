@@ -43,6 +43,7 @@ import {
   undoPriceBatchAction,
 } from "@/app/admin/products/price-actions";
 import { saveBusinessSettingsAction } from "@/app/admin/settings/actions";
+import { GET as exportSettingsGet } from "@/app/admin/settings/export/route";
 import { DEFAULT_BUSINESS_SETTINGS } from "@/lib/business-hours";
 
 describe("admin Server Actions reject unauthenticated/non-admin callers", () => {
@@ -201,6 +202,9 @@ describe("admin Server Actions reject unauthenticated/non-admin callers", () => 
       new Request("http://localhost:3000/admin/products/export"),
     );
     expect(exportRes.status).toBe(401);
+
+    const settingsExportRes = await exportSettingsGet();
+    expect(settingsExportRes.status).toBe(401);
 
     expect(
       await saveBusinessSettingsAction(DEFAULT_BUSINESS_SETTINGS),

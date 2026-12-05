@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Download, Printer, QrCode } from "lucide-react";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 
 type AdminQrClientProps = {
   catalogUrl: string;
@@ -188,45 +189,38 @@ export function AdminQrClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Catalog QR Code
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Download or print a branded QR poster linking directly to{" "}
-            <span className="font-medium text-foreground">{catalogUrl}</span>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadSvg}
-            disabled={!svgMarkup}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted disabled:opacity-50"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            SVG
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadPng}
-            disabled={!svgMarkup}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted disabled:opacity-50"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            PNG
-          </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="brand-gradient-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
-          >
-            <Printer className="h-4 w-4" aria-hidden="true" />
-            Print {posterSize} Poster
-          </button>
-        </div>
+      <div className="print:hidden">
+        <AdminPageHeader
+          title="Catalog QR Code"
+          description={`Download or print a branded QR poster linking directly to ${catalogUrl}`}
+          primaryAction={{
+            label: `Print ${posterSize} Poster`,
+            onClick: handlePrint,
+            icon: <Printer className="h-4 w-4" />,
+          }}
+          secondaryActions={
+            <>
+              <button
+                type="button"
+                onClick={handleDownloadSvg}
+                disabled={!svgMarkup}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:opacity-50 sm:text-sm"
+              >
+                <Download className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                SVG
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                disabled={!svgMarkup}
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:opacity-50 sm:text-sm"
+              >
+                <Download className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                PNG
+              </button>
+            </>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 print:block">
@@ -315,8 +309,8 @@ export function AdminQrClient({
           <div
             className={`mx-auto flex flex-col items-center justify-between rounded-3xl border border-border bg-white text-center shadow-sm print:mx-auto print:rounded-none print:border-0 print:shadow-none ${
               posterSize === "A4"
-                ? "max-w-[540px] p-8 sm:p-10 print:max-w-none print:p-10"
-                : "max-w-[400px] p-6 sm:p-8 print:max-w-[148mm] print:p-6"
+                ? "max-w-[540px] p-5 sm:p-10 print:max-w-none print:p-10"
+                : "max-w-[400px] p-5 sm:p-8 print:max-w-[148mm] print:p-6"
             }`}
           >
             <div className="space-y-2">
@@ -336,10 +330,12 @@ export function AdminQrClient({
               )}
             </div>
 
-            <div className="my-6 flex flex-col items-center">
+            <div className="my-6 flex w-full flex-col items-center">
               <div
-                className={`rounded-2xl border-2 border-[#e5e1f0] bg-white p-4 ${
-                  posterSize === "A4" ? "w-72 sm:w-80" : "w-56 sm:w-64"
+                className={`w-full rounded-2xl border-2 border-[#e5e1f0] bg-white p-3 sm:p-4 ${
+                  posterSize === "A4"
+                    ? "max-w-[260px] sm:max-w-[320px]"
+                    : "max-w-[220px] sm:max-w-[256px]"
                 }`}
               >
                 {svgMarkup ? (

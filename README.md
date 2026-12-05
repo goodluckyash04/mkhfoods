@@ -62,7 +62,8 @@ Copy `.env.example` to `.env.local` and fill in the values:
 | `AUTH_SECRET` | Yes | Random 32+ byte secret for Auth.js JWT signing (`npx auth secret` or `openssl rand -base64 32`). |
 | `AUTH_GOOGLE_ID` | Yes | Google OAuth 2.0 Client ID. |
 | `AUTH_GOOGLE_SECRET` | Yes | Google OAuth 2.0 Client Secret. |
-| `ALLOWED_ADMIN_EMAIL` | Yes | Single Google email address permitted to sign in to `/admin`. |
+| `ALLOWED_ADMIN_EMAILS` | Yes* | Comma-separated list of Google email addresses permitted to sign in to `/admin` (*fallback to `ALLOWED_ADMIN_EMAIL` if unset). |
+| `ALLOWED_ADMIN_EMAIL` | No | Legacy single-email allowlist fallback when `ALLOWED_ADMIN_EMAILS` is not set. |
 | `DB_STORAGE_LIMIT_MB` | No | Neon Postgres storage limit in MB (default `1024`). |
 | `STORAGE_RESERVE_MB` | No | Reserved space in MB kept free for catalog data (default `200`). |
 | `SITE_URL` | Yes | Absolute public site URL without trailing slash (e.g. `https://mkh.vercel.app`) for canonical URLs and share links. |
@@ -87,22 +88,25 @@ npm install
 npm run dev
 ```
 
-Admin routes (protected by Google OAuth + `ALLOWED_ADMIN_EMAIL`):
-- `/admin` — Dashboard overview
+Admin routes (protected by Google OAuth + `ALLOWED_ADMIN_EMAILS` / `ALLOWED_ADMIN_EMAIL`):
+- `/admin` — Dashboard summary, recent edits/price changes, storage gauge, and quick actions
 - `/admin/categories` — Category & group tree management
 - `/admin/tags` — Tag management
-- `/admin/products` — Product catalog management, bulk actions, drag-and-drop reorder mode, variants, and price history
+- `/admin/featured` — Featured product curation & drag-and-drop hero/recommended ordering
+- `/admin/discounts` — Timed or scheduled percentage/flat discounts with product preview
+- `/admin/products` — Product catalog management, DB-backed column sorting, bulk actions, drag-and-drop reorder mode, variants, options, and price history
 - `/admin/products/prices` — Bulk price updates with mandatory preview, rounding, and 7-day undo
 - `/admin/products/export` — Admin-only CSV export (UTF-8 with BOM, one row per variant)
 - `/admin/storage` — Read-only Neon database & image storage meter
 - `/admin/qr` — Branded client-side QR code generator (`SITE_URL/catalog`), SVG/PNG download, and A4/A5 print poster
-- `/admin/settings` — Business profile, contact/WhatsApp, opening hours, enquiry toggle, notice banner, and SEO settings
+- `/admin/settings` — Business profile, contact/WhatsApp, opening hours, enquiry toggle, notice banner, SEO, and **Settings JSON Export** (`/admin/settings/export`)
 
 Public routes (no login required, cached with Next.js `"use cache"` + `cacheTag("catalog")` and invalidated via `updateTag("catalog")` on every admin mutation):
-- `/` — Landing page with notice banner, footer, and catalog link
-- `/catalog` — Public product catalog with instant search, filters, variant price switching, URL-synced state, and browser-only WhatsApp enquiry basket
-- `/catalog/[slug]` — Product detail page with image gallery, variant selector, enquiry controls, sharing, Open Graph tags, and JSON-LD `Product` schema
+- `/` — Compact landing page with hero product highlight, active offers, recommended products, notice banner, and minimal footer
+- `/catalog` — Public product catalog with instant search, filters popover/sheet, variant & option selection, grid/list layout, URL-synced state, and browser-only WhatsApp enquiry basket
+- `/catalog/[slug]` — Product detail page with image gallery, variant/option chips, enquiry controls, sharing, Open Graph tags, and JSON-LD `Product` schema
 - `/catalog/price-list` — Print-optimised A4 price list with URL-synced category & sold-out filters
+- `/offline` — Offline fallback page backed by the PWA service worker (`public/sw.js`)
 - `/sitemap.xml` & `/robots.txt` — SEO sitemap and crawler rules
 
 ### Admin Bulk Tools & CSV Export
@@ -132,7 +136,57 @@ Health check endpoint:
 
 ---
 
-## 7. Deploying to Vercel (Singapore `sin1`)
+## 7. Database Backup & Restore (`pg_dump` / `pg_restore`)
+
+Because product photos (`bytea`), variants, options, discounts, price history, and business settings all live in Neon Postgres, a single `pg_dump` against `DIRECT_URL` captures a complete consistent snapshot. Use the **non-pooled `DIRECT_URL`** (never the `-pooler` `DATABASE_URL`).
+
+### Create a Full Backup (Custom Archive Format — Recommended)
+
+```bash
+# Compressed binary dump (includes bytea images cleanly, supports selective restore)
+pg_dump "$DIRECT_URL" \
+  --format=custom \
+  --no-owner \
+  --no-acl \
+  --file="mkh-backup-$(date +%Y-%m-%d).dump"
+```
+
+Plain SQL backup (human-inspectable, larger due to `bytea` hex encoding):
+
+```bash
+pg_dump "$DIRECT_URL" \
+  --format=plain \
+  --no-owner \
+  --no-acl \
+  --file="mkh-backup-$(date +%Y-%m-%d).sql"
+```
+
+You can also download lightweight exports anytime from `/admin/products/export` (CSV of catalog + variants) and `/admin/settings/export` (JSON snapshot of `business_settings`).
+
+### Restore into a Target Neon Branch or Database
+
+Always test restores against a fresh Neon branch first before replacing production data.
+
+```bash
+# Option A: Restore from custom .dump archive
+pg_restore "$TARGET_DIRECT_URL" \
+  --clean \
+  --if-exists \
+  --no-owner \
+  --no-acl \
+  "mkh-backup-YYYY-MM-DD.dump"
+
+# Option B: Restore from plain .sql file
+psql "$TARGET_DIRECT_URL" -v ON_ERROR_STOP=1 -f "mkh-backup-YYYY-MM-DD.sql"
+```
+
+After restoring:
+1. Run `npm run db:migrate` (verify Drizzle schema migrations match cleanly).
+2. Hit `GET /api/health` (`{"status":"ok"}`) and verify published products and images load on `/catalog`.
+
+---
+
+## 8. Deploying to Vercel (Singapore `sin1`)
 
 1. Push the repository to GitHub and import it into [Vercel](https://vercel.com) (Hobby tier).
 2. **Function Region:** `vercel.json` sets `"regions": ["sin1"]` (Singapore) to match the Neon Singapore region and minimize database latency. You can also confirm this in **Vercel Project Settings → Functions → Function Region (`sin1`)**.

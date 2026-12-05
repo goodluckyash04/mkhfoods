@@ -21,6 +21,7 @@ import {
   tags,
 } from "@/db/schema";
 import { isAdminEmail } from "@/lib/auth-utils";
+import { parseProductSort } from "@/lib/admin-product-sort";
 import { buildCsvRow, UTF8_BOM } from "@/lib/csv";
 
 const CSV_HEADERS = [
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
   const availability = searchParams.get("availability") ?? "all";
   const missingPhoto = searchParams.get("missingPhoto") === "1";
   const missingDescription = searchParams.get("missingDescription") === "1";
-  const sort = searchParams.get("sort") ?? "newest";
+  const sort = parseProductSort(searchParams.get("sort"));
 
   const allCategories = await db
     .select({
@@ -128,12 +129,28 @@ export async function GET(request: Request) {
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-  const orderClause =
-    sort === "name"
-      ? [asc(products.name)]
-      : sort === "order"
-        ? [asc(products.sortOrder), asc(products.name)]
-        : [desc(products.createdAt), asc(products.name)];
+  const orderClause = (() => {
+    switch (sort) {
+      case "name_asc":
+        return [asc(sql`lower(${products.name})`)];
+      case "name_desc":
+        return [desc(sql`lower(${products.name})`)];
+      case "status_asc":
+        return [asc(sql`${products.status}::text`), asc(products.name)];
+      case "status_desc":
+        return [desc(sql`${products.status}::text`), asc(products.name)];
+      case "availability_asc":
+        return [asc(sql`${products.availability}::text`), asc(products.name)];
+      case "availability_desc":
+        return [desc(sql`${products.availability}::text`), asc(products.name)];
+      case "updated_asc":
+        return [asc(products.updatedAt)];
+      case "updated_desc":
+        return [desc(products.updatedAt)];
+      default:
+        return [asc(products.sortOrder), asc(products.name)];
+    }
+  })();
 
   const productRows = await db
     .select({

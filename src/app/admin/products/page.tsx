@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin-auth";
+import { parseProductSort } from "@/lib/admin-product-sort";
 import { AdminShell } from "@/components/AdminShell";
 import { ProductsListClient } from "@/components/ProductsListClient";
 import {
   getAdminProductsList,
   type ProductAvailabilityFilter,
-  type ProductSort,
   type ProductStatusFilter,
 } from "@/app/admin/products/queries";
 
@@ -46,19 +46,6 @@ function parseAvailability(val?: string): ProductAvailabilityFilter {
   return "all";
 }
 
-function parseSort(val?: string): ProductSort {
-  if (
-    val === "newest" ||
-    val === "name" ||
-    val === "price_asc" ||
-    val === "price_desc" ||
-    val === "order"
-  ) {
-    return val;
-  }
-  return "newest";
-}
-
 async function ProductsContent({ searchParams }: PageProps) {
   const session = await requireAdmin();
   const displayName = session.user?.name || session.user?.email || "Admin";
@@ -71,7 +58,7 @@ async function ProductsContent({ searchParams }: PageProps) {
   const availability = parseAvailability(raw.availability);
   const missingPhoto = raw.missingPhoto === "1";
   const missingDescription = raw.missingDescription === "1";
-  const sort = parseSort(raw.sort);
+  const sort = parseProductSort(raw.sort);
   const page = Math.max(1, Number.parseInt(raw.page ?? "1", 10) || 1);
 
   const data = await getAdminProductsList({

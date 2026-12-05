@@ -1,262 +1,118 @@
+import Image from "next/image";
 import Link from "next/link";
-import {
-  Clock,
-  ExternalLink,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-  Truck,
-} from "lucide-react";
+import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { Container } from "@/components/Container";
 import { FooterBottomBar } from "@/components/FooterBottomBar";
 import { OpenStatusBadge } from "@/components/OpenStatusBadge";
-import {
-  type PublicBusinessSettings,
-  WEEKDAYS,
-} from "@/lib/business-hours";
-import type { PublicCategorySection } from "@/lib/catalog/queries";
+import type { PublicBusinessSettings } from "@/lib/business-hours";
 
 type PublicFooterProps = {
   settings: PublicBusinessSettings;
-  categories?: PublicCategorySection[];
 };
 
-export function PublicFooter({
-  settings,
-  categories = [],
-}: PublicFooterProps) {
-  const addressParts = [
-    settings.addressLine1,
-    settings.addressLine2,
-    settings.area,
-    settings.city,
-    settings.state,
-    settings.pincode,
-  ]
-    .map((s) => s.trim())
-    .filter(Boolean);
-
+/**
+ * Minimal premium footer: logo/name, contact icon-buttons,
+ * compact open/closed chip (with weekly-hours popover), and copyright.
+ */
+export function PublicFooter({ settings }: PublicFooterProps) {
   return (
-    <footer className="border-t border-border bg-surface py-10 text-sm text-muted-foreground print:hidden">
-      <Container className="space-y-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {/* 1. Brand & Tagline */}
-          <div className="space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/transperent_logo.png"
-                alt={settings.name}
-                className="h-9 w-9 rounded-lg object-contain"
-              />
-              <span className="text-base font-bold text-foreground">
-                {settings.name}
-              </span>
-            </Link>
-            {settings.tagline && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {settings.tagline}
-              </p>
-            )}
-          </div>
+    <footer className="border-t border-border bg-surface pt-5 pb-16 text-sm text-muted-foreground md:py-5 print:hidden">
+      <Container className="space-y-4">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          {/* Logo + small name */}
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+          >
+            <Image
+              src="/brand/transperent_logo.png"
+              alt={settings.name}
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-lg object-contain"
+            />
+            <span className="text-sm font-semibold text-foreground sm:text-base">
+              {settings.name}
+            </span>
+          </Link>
 
-          {/* 2. Quick Links */}
-          <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
-              Quick Links
-            </h3>
-            <ul className="space-y-1.5 text-xs">
-              <li>
-                <Link
-                  href="/"
-                  className="inline-block py-0.5 text-muted-foreground transition-colors hover:text-brand-to"
-                >
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/catalog"
-                  className="inline-block py-0.5 text-muted-foreground transition-colors hover:text-brand-to"
-                >
-                  Catalog
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/catalog/price-list"
-                  className="inline-block py-0.5 text-muted-foreground transition-colors hover:text-brand-to"
-                >
-                  Printable Price List
-                </Link>
-              </li>
-              {categories.slice(0, 6).map((cat) => (
-                <li key={cat.slug}>
-                  <Link
-                    href={`/catalog#cat-${cat.slug}`}
-                    className="inline-block py-0.5 text-muted-foreground transition-colors hover:text-brand-to"
-                  >
-                    {cat.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* 3. Contact, Address & Delivery */}
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
-                Contact
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {settings.whatsappNumber && (
-                  <a
-                    href={`https://wa.me/${settings.whatsappNumber}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <MessageCircle
-                      className="h-3.5 w-3.5 text-emerald-600"
-                      aria-hidden="true"
-                    />
-                    WhatsApp
-                  </a>
-                )}
-                {settings.phonePrimary && (
-                  <a
-                    href={`tel:+${settings.phonePrimary}`}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <Phone
-                      className="h-3.5 w-3.5 text-brand-to"
-                      aria-hidden="true"
-                    />
-                    Call
-                  </a>
-                )}
-                {settings.email && (
-                  <a
-                    href={`mailto:${settings.email}`}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <Mail
-                      className="h-3.5 w-3.5 text-brand-to"
-                      aria-hidden="true"
-                    />
-                    Email
-                  </a>
-                )}
-                {settings.mapsUrl && (
-                  <a
-                    href={settings.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <MapPin
-                      className="h-3.5 w-3.5 text-brand-to"
-                      aria-hidden="true"
-                    />
-                    Maps
-                  </a>
-                )}
-                {settings.instagramUrl && (
-                  <a
-                    href={settings.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <ExternalLink
-                      className="h-3.5 w-3.5 text-brand-to"
-                      aria-hidden="true"
-                    />
-                    Instagram
-                  </a>
-                )}
-                {settings.facebookUrl && (
-                  <a
-                    href={settings.facebookUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    <ExternalLink
-                      className="h-3.5 w-3.5 text-brand-to"
-                      aria-hidden="true"
-                    />
-                    Facebook
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {addressParts.length > 0 && (
-              <div>
-                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground">
-                  <MapPin
-                    className="h-3.5 w-3.5 text-brand-to"
-                    aria-hidden="true"
-                  />
-                  Address
-                </h4>
-                <p className="mt-1 text-xs leading-relaxed">
-                  {addressParts.join(", ")}
-                </p>
-              </div>
-            )}
-
-            {settings.deliveryAreas && (
-              <div>
-                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground">
-                  <Truck
-                    className="h-3.5 w-3.5 text-brand-to"
-                    aria-hidden="true"
-                  />
-                  Delivery Areas
-                </h4>
-                <p className="mt-1 text-xs leading-relaxed">
-                  {settings.deliveryAreas}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* 4. Opening Hours */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground">
-                <Clock
-                  className="h-3.5 w-3.5 text-brand-to"
+          {/* Contact icon-buttons + compact open/closed chip */}
+          <div className="flex flex-wrap items-center gap-2">
+            {settings.whatsappNumber && (
+              <a
+                href={`https://wa.me/${settings.whatsappNumber}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                title="WhatsApp"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+              >
+                <MessageCircle
+                  className="h-4 w-4 text-emerald-600"
                   aria-hidden="true"
                 />
-                Opening Hours
-              </h3>
-              <OpenStatusBadge
-                hours={settings.openingHours}
-                timezone={settings.timezone}
-              />
-            </div>
+                <span>WhatsApp</span>
+              </a>
+            )}
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-1">
-              {WEEKDAYS.map((day) => {
-                const slot = settings.openingHours[day.key];
-                return (
-                  <div
-                    key={day.key}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <dt className="font-medium text-foreground">{day.short}</dt>
-                    <dd className="text-muted-foreground">
-                      {slot?.closed ? "Closed" : `${slot.open}–${slot.close}`}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
+            {settings.phonePrimary && (
+              <a
+                href={`tel:+${settings.phonePrimary}`}
+                aria-label="Call"
+                title="Call"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+              >
+                <Phone className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                <span>Call</span>
+              </a>
+            )}
+
+            {settings.mapsUrl && (
+              <a
+                href={settings.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Find us on Google Maps"
+                title="Find us"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+              >
+                <MapPin className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                <span>Find us</span>
+              </a>
+            )}
+
+            {settings.instagramUrl && (
+              <a
+                href={settings.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                title="Instagram"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+              >
+                <svg
+                  className="h-4 w-4 text-brand-to"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                </svg>
+              </a>
+            )}
+
+            <OpenStatusBadge
+              hours={settings.openingHours}
+              timezone={settings.timezone}
+              popoverPlacement="top"
+              popoverAlign="responsive"
+            />
           </div>
         </div>
 

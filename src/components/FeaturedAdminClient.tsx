@@ -18,12 +18,13 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { ArrowDown, ArrowUp, Star } from "lucide-react";
+import { ArrowDown, ArrowUp, Package, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   reorderFeaturedProductsAction,
   toggleProductFeaturedAction,
 } from "@/app/admin/products/actions";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import { ProductImage } from "@/components/ProductImage";
 import { SortableItem } from "@/components/SortableItem";
 import type { ProductImageMeta } from "@/db/images";
@@ -109,23 +110,16 @@ export function FeaturedAdminClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Featured Products
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Up to 8 featured products appear in the &ldquo;Recommended for
-            you&rdquo; section on the home page. Drag or use arrows to reorder.
-          </p>
-        </div>
-        <Link
-          href="/admin/products"
-          className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted"
-        >
-          Manage in Products
-        </Link>
-      </div>
+      <AdminPageHeader
+        title="Featured Products"
+        description="Up to 8 featured products appear in the Recommended for you section on the home page. Drag or use arrows to reorder."
+        primaryAction={{
+          label: "Manage in Products",
+          href: "/admin/products",
+          icon: <Package className="h-4 w-4" />,
+          variant: "secondary",
+        }}
+      />
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">

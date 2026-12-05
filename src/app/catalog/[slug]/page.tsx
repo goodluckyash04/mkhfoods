@@ -9,9 +9,15 @@ import { SiteHeader } from "@/components/SiteHeader";
 import {
   getProductBySlug,
   getPublicBusinessSettings,
+  getPublicCatalog,
 } from "@/lib/catalog/queries";
 import { activeDiscountFor, effectivePrice } from "@/lib/pricing";
 import { getSiteUrl } from "@/lib/site-url";
+
+export async function generateStaticParams() {
+  const catalog = await getPublicCatalog();
+  return catalog.products.map((p) => ({ slug: p.slug }));
+}
 
 type DetailPageProps = {
   params: Promise<{ slug: string }>;
@@ -150,11 +156,8 @@ export default async function ProductDetailPage(props: DetailPageProps) {
         startsAt={settings.announcementStartsAt}
         endsAt={settings.announcementEndsAt}
       />
-      <SiteHeader
-        businessName={settings.name}
-        shortName={settings.nameShort}
-      />
-      <main className="flex-1 py-6 sm:py-10">
+      <SiteHeader settings={settings} />
+      <main className="flex-1 py-6 pb-24 sm:py-10 md:pb-12">
         <Container>
           <Suspense
             fallback={

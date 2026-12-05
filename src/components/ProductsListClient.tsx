@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -28,20 +28,18 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Download,
-  EyeOff,
   FileEdit,
   Globe,
   Package,
-  Pencil,
   Plus,
-  RotateCcw,
   Search,
+  SlidersHorizontal,
   Star,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import {
   bulkAddOptionAction,
   duplicateProductAction,
@@ -63,7 +61,14 @@ import type {
   StatusCounts,
 } from "@/app/admin/products/queries";
 import { ProductImage } from "@/components/ProductImage";
+import { ProductRowMenu } from "@/components/ProductRowMenu";
 import { SortableItem } from "@/components/SortableItem";
+import {
+  getColumnAriaSort,
+  nextColumnSort,
+  SORT_DROPDOWN_OPTIONS,
+  type SortColumn,
+} from "@/lib/admin-product-sort";
 import { moveItemById } from "@/lib/reindex";
 import { getTagIcon } from "@/lib/tag-icons";
 
@@ -106,74 +111,56 @@ const BADGE_LABELS: Record<Exclude<ProductListItem["badge"], "none">, string> = 
   new: "New",
 };
 
-function StatusIcon({ status }: { status: ProductListItem["status"] }) {
+function StatusBadge({ status }: { status: ProductListItem["status"] }) {
   if (status === "published") {
     return (
-      <span
-        title="Published"
-        aria-label="Published"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"
-      >
-        <Globe className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+        <Globe className="h-3 w-3" aria-hidden="true" />
+        Published
       </span>
     );
   }
   if (status === "draft") {
     return (
-      <span
-        title="Draft"
-        aria-label="Draft"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-700"
-      >
-        <FileEdit className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+        <FileEdit className="h-3 w-3" aria-hidden="true" />
+        Draft
       </span>
     );
   }
   return (
-    <span
-      title="Archived"
-      aria-label="Archived"
-      className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-muted-foreground"
-    >
-      <Archive className="h-3.5 w-3.5" />
+    <span className="inline-flex items-center gap-1 rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+      <Archive className="h-3 w-3" aria-hidden="true" />
+      Archived
     </span>
   );
 }
 
-function AvailabilityIcon({
+function AvailabilityBadge({
   availability,
 }: {
   availability: ProductListItem["availability"];
 }) {
   if (availability === "available") {
     return (
-      <span
-        title="Available"
-        aria-label="Available"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"
-      >
-        <CheckCircle2 className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        Available
       </span>
     );
   }
   if (availability === "sold_out") {
     return (
-      <span
-        title="Sold Out"
-        aria-label="Sold Out"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-red-50 text-red-700"
-      >
-        <Ban className="h-3.5 w-3.5" />
+      <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
+        <Ban className="h-3 w-3" aria-hidden="true" />
+        Sold Out
       </span>
     );
   }
   return (
-    <span
-      title="Seasonal"
-      aria-label="Seasonal"
-      className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-brand-to"
-    >
-      <CalendarClock className="h-3.5 w-3.5" />
+    <span className="inline-flex items-center gap-1 rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-brand-to">
+      <CalendarClock className="h-3 w-3" aria-hidden="true" />
+      Seasonal
     </span>
   );
 }
@@ -229,8 +216,41 @@ export function ProductsListClient({
     setReorderItems(items);
   }
   const [isPending, startTransition] = useTransition();
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const mobileFilterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileFilterSheetRef = useRef<HTMLDivElement | null>(null);
 
-  const isReorderMode = Boolean(activeCategoryId) && activeSort === "order";
+  const canReorder = Boolean(activeCategoryId) && activeSort === "order";
+  const isReorderMode = canReorder && reorderOpen;
+  const reorderDisabledReason =
+    !activeCategoryId && activeSort !== "order"
+      ? "Filter by one category or group and reset sort to Manual order to reorder."
+      : !activeCategoryId
+        ? "Filter by a single category or group to enable drag-and-drop reordering."
+        : "Reset sort to Manual order (click active sort column again or pick Manual order) to reorder.";
+
+  useEffect(() => {
+    if (!mobileFilterOpen) return;
+    const sheetEl = mobileFilterSheetRef.current;
+    const focusables = sheetEl
+      ? Array.from(
+          sheetEl.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+      : [];
+    focusables[0]?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileFilterOpen(false);
+        mobileFilterButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileFilterOpen]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -447,13 +467,60 @@ export function ProductsListClient({
     });
   }
 
+  function handleRowClick(
+    event: React.MouseEvent<HTMLElement>,
+    productId: string,
+  ) {
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest(
+        'a, button, input, select, textarea, label, [data-row-interactive="true"]',
+      )
+    ) {
+      return;
+    }
+    router.push(editHref(productId));
+  }
+
+  function renderSortableHeader(label: string, column: SortColumn) {
+    const ariaSort = getColumnAriaSort(activeSort, column);
+    const nextSort = nextColumnSort(activeSort, column);
+    return (
+      <th aria-sort={ariaSort} className="px-4 py-3">
+        <button
+          type="button"
+          onClick={() =>
+            updateParams(
+              { sort: nextSort === "order" ? null : nextSort },
+              true,
+            )
+          }
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-md py-0.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from ${
+            ariaSort !== "none" ? "text-brand-to" : "text-muted-foreground"
+          }`}
+        >
+          <span>{label}</span>
+          {ariaSort === "ascending" ? (
+            <ArrowUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : ariaSort === "descending" ? (
+            <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <ArrowUpDown
+              className="h-3 w-3 shrink-0 opacity-45"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      </th>
+    );
+  }
+
   function renderQuickActions(item: ProductListItem) {
     const isPublished = item.status === "published";
-    const isSoldOut = item.availability === "sold_out";
     const isArchived = item.status === "archived";
 
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1" data-row-interactive="true">
         <button
           type="button"
           disabled={isPending || (!isPublished && !item.isFeatured)}
@@ -472,8 +539,10 @@ export function ProductsListClient({
               ? `Unfeature ${item.name}`
               : `Feature ${item.name}`
           }
-          className={`inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 ${
-            item.isFeatured ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
+          className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9 sm:rounded-lg ${
+            item.isFeatured
+              ? "text-amber-500"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
           <Star
@@ -481,88 +550,28 @@ export function ProductsListClient({
             fill={item.isFeatured ? "currentColor" : "none"}
           />
         </button>
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() =>
+
+        <ProductRowMenu
+          item={item}
+          editHref={editHref(item.id)}
+          isPending={isPending}
+          onTogglePublish={() =>
             runQuickAction(() => toggleProductPublishAction({ id: item.id }))
           }
-          title={isPublished ? "Unpublish (move to draft)" : "Publish"}
-          aria-label={isPublished ? `Unpublish ${item.name}` : `Publish ${item.name}`}
-          className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-40"
-        >
-          {isPublished ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Globe className="h-4 w-4" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() =>
+          onToggleAvailability={() =>
             runQuickAction(() =>
               toggleProductAvailabilityAction({ id: item.id }),
             )
           }
-          title={isSoldOut ? "Mark available" : "Mark sold out"}
-          aria-label={
-            isSoldOut
-              ? `Mark ${item.name} available`
-              : `Mark ${item.name} sold out`
-          }
-          className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-40"
-        >
-          {isSoldOut ? (
-            <CheckCircle2 className="h-4 w-4" />
-          ) : (
-            <Ban className="h-4 w-4" />
-          )}
-        </button>
-
-        <Link
-          href={editHref(item.id)}
-          title="Edit product"
-          aria-label={`Edit ${item.name}`}
-          className="inline-flex items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-        >
-          <Pencil className="h-4 w-4" />
-        </Link>
-
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() =>
+          onDuplicate={() =>
             runQuickAction(() => duplicateProductAction({ id: item.id }))
           }
-          title="Duplicate product"
-          aria-label={`Duplicate ${item.name}`}
-          className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-40"
-        >
-          <Copy className="h-4 w-4" />
-        </button>
-
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() =>
+          onToggleArchive={() =>
             runQuickAction(() =>
               setProductArchivedAction({ id: item.id }, !isArchived),
             )
           }
-          title={isArchived ? "Restore product" : "Archive product"}
-          aria-label={
-            isArchived ? `Restore ${item.name}` : `Archive ${item.name}`
-          }
-          className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-40"
-        >
-          {isArchived ? (
-            <RotateCcw className="h-4 w-4" />
-          ) : (
-            <Archive className="h-4 w-4" />
-          )}
-        </button>
+        />
       </div>
     );
   }
@@ -582,53 +591,235 @@ export function ProductsListClient({
     activeMissingPhoto ||
     activeMissingDescription;
 
+  const mobileFilterCount =
+    (activeCategoryId ? 1 : 0) +
+    (activeTagId ? 1 : 0) +
+    (activeAvailability !== "all" ? 1 : 0) +
+    (activeMissingPhoto ? 1 : 0) +
+    (activeMissingDescription ? 1 : 0) +
+    (activeSort !== "order" ? 1 : 0);
+
+  function clearMobileFilters() {
+    updateParams(
+      {
+        category: null,
+        tag: null,
+        availability: null,
+        missingPhoto: null,
+        missingDescription: null,
+        sort: null,
+      },
+      true,
+    );
+  }
+
+  function renderSearchField() {
+    return (
+      <div className="relative flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Search name, Gujarati, Hindi..."
+          aria-label="Search products"
+          className="min-h-[44px] w-full rounded-xl border border-border bg-surface py-2 pr-8 pl-9 text-sm text-foreground outline-none transition-colors focus:border-brand-from sm:min-h-0"
+        />
+        {searchInput && (
+          <button
+            type="button"
+            onClick={() => setSearchInput("")}
+            aria-label="Clear search"
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  function renderCategorySelect(fullWidth = false) {
+    return (
+      <select
+        value={activeCategoryId}
+        onChange={(e) =>
+          updateParams({ category: e.target.value || null }, true)
+        }
+        aria-label="Filter by category"
+        className={`rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from ${
+          fullWidth ? "min-h-[44px] w-full" : ""
+        }`.trim()}
+      >
+        <option value="">All categories</option>
+        {topCategories.map((cat) => {
+          const groups = groupsByParent.get(cat.id) ?? [];
+          if (groups.length === 0) {
+            return (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            );
+          }
+          return (
+            <optgroup key={cat.id} label={cat.name}>
+              <option value={cat.id}>All {cat.name}</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+      </select>
+    );
+  }
+
+  function renderTagSelect(fullWidth = false) {
+    return (
+      <select
+        value={activeTagId}
+        onChange={(e) => updateParams({ tag: e.target.value || null }, true)}
+        aria-label="Filter by tag"
+        className={`rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from ${
+          fullWidth ? "min-h-[44px] w-full" : ""
+        }`.trim()}
+      >
+        <option value="">All tags</option>
+        {activeTags.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  function renderAvailabilitySelect(fullWidth = false) {
+    return (
+      <select
+        value={activeAvailability}
+        onChange={(e) => updateParams({ availability: e.target.value }, true)}
+        aria-label="Filter by availability"
+        className={`rounded-xl border border-border bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-brand-from ${
+          fullWidth ? "min-h-[44px] w-full px-3" : ""
+        }`.trim()}
+      >
+        <option value="all">Any stock</option>
+        <option value="available">Available</option>
+        <option value="sold_out">Sold out</option>
+        <option value="seasonal">Seasonal</option>
+      </select>
+    );
+  }
+
+  function renderSortSelect(fullWidth = false) {
+    return (
+      <select
+        value={activeSort}
+        onChange={(e) =>
+          updateParams(
+            { sort: e.target.value === "order" ? null : e.target.value },
+            true,
+          )
+        }
+        aria-label="Sort products"
+        className={`rounded-xl border border-border bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-brand-from ${
+          fullWidth ? "min-h-[44px] w-full px-3" : ""
+        }`.trim()}
+      >
+        {SORT_DROPDOWN_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  function renderCompletenessButtons() {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            updateParams(
+              { missingPhoto: activeMissingPhoto ? null : "1" },
+              true,
+            )
+          }
+          aria-pressed={activeMissingPhoto}
+          className={
+            activeMissingPhoto
+              ? "brand-gradient-bg inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+              : "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+          }
+        >
+          Missing photo ({missingCounts.missingPhoto})
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            updateParams(
+              { missingDescription: activeMissingDescription ? null : "1" },
+              true,
+            )
+          }
+          aria-pressed={activeMissingDescription}
+          className={
+            activeMissingDescription
+              ? "brand-gradient-bg inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+              : "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+          }
+        >
+          Missing description ({missingCounts.missingDescription})
+        </button>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Products
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your catalog items, pricing variants, and availability.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={
-              searchParams.toString()
-                ? `/admin/products/export?${searchParams.toString()}`
-                : "/admin/products/export?status=published"
-            }
-            download
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted"
-          >
-            <Download className="h-4 w-4" />
-            Export CSV
-          </a>
-          <Link
-            href="/admin/products/prices"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted"
-          >
-            Bulk prices
-          </Link>
-          <Link
-            href="/admin/products/new"
-            className="brand-gradient-bg inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
-          >
-            <Plus className="h-4 w-4" />
-            Add product
-          </Link>
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Products"
+        description="Manage your catalog items, pricing variants, and availability."
+        primaryAction={{
+          label: "Add product",
+          href: "/admin/products/new",
+          icon: <Plus className="h-4 w-4" />,
+        }}
+        secondaryActions={
+          <>
+            <a
+              href={
+                searchParams.toString()
+                  ? `/admin/products/export?${searchParams.toString()}`
+                  : "/admin/products/export?status=published"
+              }
+              download
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+            >
+              <Download className="h-4 w-4 text-brand-to" aria-hidden="true" />
+              Export CSV
+            </a>
+            <Link
+              href="/admin/products/prices"
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+            >
+              Bulk prices
+            </Link>
+          </>
+        }
+      />
 
       {/* Status Tabs */}
       <div
         role="tablist"
         aria-label="Product status filter"
-        className="flex flex-wrap gap-1.5 rounded-2xl border border-border bg-surface p-1.5"
+        className="flex flex-wrap gap-1 rounded-2xl border border-border bg-surface p-1 sm:gap-1.5 sm:p-1.5"
       >
         {tabs.map((tab) => {
           const active = activeStatus === tab.key;
@@ -641,16 +832,16 @@ export function ProductsListClient({
               onClick={() => updateParams({ status: tab.key }, true)}
               className={
                 active
-                  ? "brand-gradient-bg inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-sm sm:text-sm"
-                  : "inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground sm:text-sm"
+                  ? "brand-gradient-bg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm"
+                  : "inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm"
               }
             >
               <span>{tab.label}</span>
               <span
                 className={
                   active
-                    ? "rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold text-white"
-                    : "rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
+                    ? "rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold text-white sm:text-[11px]"
+                    : "rounded-md bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]"
                 }
               >
                 {tab.count}
@@ -660,163 +851,111 @@ export function ProductsListClient({
         })}
       </div>
 
-      {/* Search, Filters & Sort */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative sm:col-span-2 lg:col-span-2">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search name, Gujarati, Hindi, description..."
-            aria-label="Search products"
-            className="w-full rounded-xl border border-border bg-surface py-2 pr-8 pl-9 text-sm text-foreground outline-none transition-colors focus:border-brand-from"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput("")}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+      {/* Mobile Compact Search + Filters Trigger (< 640px) */}
+      <div className="space-y-2 sm:hidden">
+        <div className="flex items-center gap-2">
+          {renderSearchField()}
+          <button
+            ref={mobileFilterButtonRef}
+            type="button"
+            onClick={() => setMobileFilterOpen(true)}
+            aria-expanded={mobileFilterOpen}
+            aria-haspopup="dialog"
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-surface-muted"
+          >
+            <SlidersHorizontal
+              className="h-4 w-4 text-brand-to"
+              aria-hidden="true"
+            />
+            <span>Filters</span>
+            {mobileFilterCount > 0 && (
+              <span className="brand-gradient-bg inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white">
+                {mobileFilterCount}
+              </span>
+            )}
+          </button>
         </div>
 
-        <select
-          value={activeCategoryId}
-          onChange={(e) =>
-            updateParams({ category: e.target.value || null }, true)
-          }
-          aria-label="Filter by category"
-          className="rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from"
-        >
-          <option value="">All categories</option>
-          {topCategories.map((cat) => {
-            const groups = groupsByParent.get(cat.id) ?? [];
-            if (groups.length === 0) {
-              return (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              );
-            }
-            return (
-              <optgroup key={cat.id} label={cat.name}>
-                <option value={cat.id}>All {cat.name}</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
+        {(mobileFilterCount > 0 || isReorderMode) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isReorderMode && (
+              <button
+                type="button"
+                onClick={() => setReorderOpen(false)}
+                className="brand-gradient-bg inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white"
+              >
+                <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                Done reordering
+              </button>
+            )}
+            {mobileFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={clearMobileFilters}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                Clear {mobileFilterCount} filter
+                {mobileFilterCount === 1 ? "" : "s"}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-        <select
-          value={activeTagId}
-          onChange={(e) => updateParams({ tag: e.target.value || null }, true)}
-          aria-label="Filter by tag"
-          className="rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-brand-from"
-        >
-          <option value="">All tags</option>
-          {activeTags.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-
-        <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1 lg:grid-cols-1 xl:grid-cols-2">
-          <select
-            value={activeAvailability}
-            onChange={(e) =>
-              updateParams({ availability: e.target.value }, true)
-            }
-            aria-label="Filter by availability"
-            className="rounded-xl border border-border bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-brand-from"
-          >
-            <option value="all">Any stock</option>
-            <option value="available">Available</option>
-            <option value="sold_out">Sold out</option>
-            <option value="seasonal">Seasonal</option>
-          </select>
-
-          <select
-            value={activeSort}
-            onChange={(e) => updateParams({ sort: e.target.value }, true)}
-            aria-label="Sort products"
-            className="rounded-xl border border-border bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-brand-from"
-          >
-            <option value="newest">Newest</option>
-            <option value="name">Name (A–Z)</option>
-            <option value="price_asc">Price (Low–High)</option>
-            <option value="price_desc">Price (High–Low)</option>
-            {activeCategoryId && <option value="order">Custom order</option>}
-          </select>
-        </div>
+      {/* Desktop Search & Filters (>= 640px) */}
+      <div className="hidden gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-sm sm:grid sm:grid-cols-2 lg:grid-cols-5">
+        <div className="sm:col-span-2 lg:col-span-2">{renderSearchField()}</div>
+        {renderCategorySelect()}
+        {renderTagSelect()}
+        {renderAvailabilitySelect()}
 
         {/* Data completeness filter chips & Reorder mode toggle */}
         <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-5">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                updateParams(
-                  { missingPhoto: activeMissingPhoto ? null : "1" },
-                  true,
-                )
-              }
-              aria-pressed={activeMissingPhoto}
-              className={
-                activeMissingPhoto
-                  ? "brand-gradient-bg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-                  : "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-              }
-            >
-              Missing photo ({missingCounts.missingPhoto})
-            </button>
+            {renderCompletenessButtons()}
 
-            <button
-              type="button"
-              onClick={() =>
-                updateParams(
-                  { missingDescription: activeMissingDescription ? null : "1" },
-                  true,
-                )
-              }
-              aria-pressed={activeMissingDescription}
-              className={
-                activeMissingDescription
-                  ? "brand-gradient-bg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-                  : "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-              }
-            >
-              Missing description ({missingCounts.missingDescription})
-            </button>
+            {activeSort !== "order" && (
+              <button
+                type="button"
+                onClick={() => updateParams({ sort: null }, true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-brand-to/30 bg-surface-muted px-2.5 py-1.5 text-xs font-medium text-brand-to hover:bg-surface"
+              >
+                Reset to Manual order
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          {activeCategoryId && (
+          <div
+            className="group relative inline-flex"
+            tabIndex={canReorder ? undefined : 0}
+            aria-describedby={canReorder ? undefined : "reorder-disabled-tip"}
+            title={canReorder ? undefined : reorderDisabledReason}
+          >
             <button
               type="button"
-              onClick={() =>
-                updateParams(
-                  { sort: isReorderMode ? "newest" : "order" },
-                  false,
-                )
-              }
+              disabled={!canReorder}
+              onClick={() => setReorderOpen((v) => !v)}
               className={
                 isReorderMode
-                  ? "brand-gradient-bg inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
-                  : "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-muted"
+                  ? "brand-gradient-bg inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+                  : "inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
-              <ArrowUpDown className="h-3.5 w-3.5" />
+              <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
               {isReorderMode ? "Done reordering" : "Reorder products"}
             </button>
-          )}
+            {!canReorder && (
+              <span
+                id="reorder-disabled-tip"
+                role="tooltip"
+                className="pointer-events-none absolute top-full right-0 z-30 mt-1.5 hidden w-64 rounded-xl border border-border bg-foreground px-3 py-2 text-[11px] font-medium text-white shadow-lg group-hover:block group-focus-within:block"
+              >
+                {reorderDisabledReason}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1112,18 +1251,21 @@ export function ProductsListClient({
                       className="h-4 w-4 cursor-pointer accent-brand-to"
                     />
                   </th>
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Price</th>
+                  {renderSortableHeader("Name", "name")}
+                  {renderSortableHeader("Category", "category")}
+                  {renderSortableHeader("Price", "price")}
                   <th className="px-4 py-3">Tags</th>
-                  <th className="px-4 py-3">State</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {items.map((item, idx) => (
-                  <tr key={item.id} className="hover:bg-surface-muted/30">
-                    <td className="px-3 py-3">
+                  <tr
+                    key={item.id}
+                    onClick={(e) => handleRowClick(e, item.id)}
+                    className="cursor-pointer transition-colors hover:bg-surface-muted/40"
+                  >
+                    <td className="px-3 py-3" data-row-interactive="true">
                       <input
                         type="checkbox"
                         checked={effectiveSelectedIds.includes(item.id)}
@@ -1143,18 +1285,26 @@ export function ProductsListClient({
                           height={44}
                           className="h-11 w-11 shrink-0 rounded-xl object-cover text-sm"
                         />
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={editHref(item.id)}
-                            className="font-semibold text-foreground hover:text-brand-to"
-                          >
-                            {item.name}
-                          </Link>
-                          {item.badge !== "none" && (
-                            <span className="rounded-md bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-brand-to">
-                              {BADGE_LABELS[item.badge]}
-                            </span>
-                          )}
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              href={editHref(item.id)}
+                              className="font-semibold text-foreground hover:text-brand-to"
+                            >
+                              {item.name}
+                            </Link>
+                            {item.badge !== "none" && (
+                              <span className="rounded-md bg-surface-muted px-2 py-0.5 text-[11px] font-semibold text-brand-to">
+                                {BADGE_LABELS[item.badge]}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <AvailabilityBadge availability={item.availability} />
+                            {activeStatus === "all" && (
+                              <StatusBadge status={item.status} />
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -1200,14 +1350,7 @@ export function ProductsListClient({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <StatusIcon status={item.status} />
-                        <AvailabilityIcon availability={item.availability} />
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" data-row-interactive="true">
                       <div className="flex justify-end">
                         {renderQuickActions(item)}
                       </div>
@@ -1235,7 +1378,8 @@ export function ProductsListClient({
             {items.map((item, idx) => (
               <div
                 key={item.id}
-                className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm"
+                onClick={(e) => handleRowClick(e, item.id)}
+                className="cursor-pointer space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">
@@ -1259,7 +1403,7 @@ export function ProductsListClient({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={editHref(item.id)}
-                          className="truncate text-base font-semibold text-foreground"
+                          className="truncate text-base font-semibold text-foreground hover:text-brand-to"
                         >
                           {item.name}
                         </Link>
@@ -1271,18 +1415,19 @@ export function ProductsListClient({
                       </div>
                       <div className="mt-1 text-xs font-medium text-foreground">
                         {item.categoryName}
+                        {item.parentCategoryName && (
+                          <span className="font-normal text-muted-foreground">
+                            {" "}· {item.parentCategoryName}
+                          </span>
+                        )}
                       </div>
-                      {item.parentCategoryName && (
-                        <div className="text-[11px] text-muted-foreground">
-                          {item.parentCategoryName}
-                        </div>
-                      )}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <AvailabilityBadge availability={item.availability} />
+                        {activeStatus === "all" && (
+                          <StatusBadge status={item.status} />
+                        )}
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <StatusIcon status={item.status} />
-                    <AvailabilityIcon availability={item.availability} />
                   </div>
                 </div>
 
@@ -1297,7 +1442,9 @@ export function ProductsListClient({
                       </span>
                     )}
                   </div>
+                </div>
 
+                {item.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {item.tags.map((t) => {
                       const Icon = getTagIcon(t.icon);
@@ -1312,9 +1459,12 @@ export function ProductsListClient({
                       );
                     })}
                   </div>
-                </div>
+                )}
 
-                <div className="flex justify-end border-t border-border pt-2">
+                <div
+                  className="flex justify-end border-t border-border pt-2"
+                  data-row-interactive="true"
+                >
                   {renderQuickActions(item)}
                 </div>
               </div>
@@ -1529,6 +1679,130 @@ export function ProductsListClient({
               >
                 {isPending ? "Applying..." : "Confirm"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Filters & Sort Bottom Sheet (< 640px) */}
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-foreground/45 backdrop-blur-xs sm:hidden">
+          <button
+            type="button"
+            aria-label="Close filters sheet"
+            onClick={() => {
+              setMobileFilterOpen(false);
+              mobileFilterButtonRef.current?.focus();
+            }}
+            className="absolute inset-0 cursor-default"
+          />
+          <div
+            ref={mobileFilterSheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filter and sort products"
+            className="relative z-10 max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-border bg-surface px-4 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-border pb-2.5">
+              <h2 className="text-base font-semibold text-foreground">
+                Filters &amp; Sort
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileFilterOpen(false);
+                  mobileFilterButtonRef.current?.focus();
+                }}
+                aria-label="Close filters"
+                className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Sort
+                </span>
+                {renderSortSelect(true)}
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Category
+                </span>
+                {renderCategorySelect(true)}
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Tag
+                </span>
+                {renderTagSelect(true)}
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Availability
+                </span>
+                {renderAvailabilitySelect(true)}
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Completeness
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {renderCompletenessButtons()}
+                </div>
+              </div>
+
+              <div className="border-t border-border pt-3">
+                <button
+                  type="button"
+                  disabled={!canReorder}
+                  onClick={() => {
+                    setReorderOpen((v) => !v);
+                    setMobileFilterOpen(false);
+                  }}
+                  className={
+                    isReorderMode
+                      ? "brand-gradient-bg flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+                      : "flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  }
+                >
+                  <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
+                  {isReorderMode ? "Done reordering" : "Reorder products"}
+                </button>
+                {!canReorder && (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {reorderDisabledReason}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                {mobileFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearMobileFilters}
+                    className="min-h-[44px] flex-1 cursor-pointer rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-muted"
+                  >
+                    Clear filters
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileFilterOpen(false);
+                    mobileFilterButtonRef.current?.focus();
+                  }}
+                  className="brand-gradient-bg min-h-[44px] flex-1 cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>

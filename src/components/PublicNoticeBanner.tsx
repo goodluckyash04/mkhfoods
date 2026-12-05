@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, X } from "lucide-react";
+import { Container } from "@/components/Container";
 import { isAnnouncementActive } from "@/lib/business-hours";
 
 type PublicNoticeBannerProps = {
@@ -80,7 +81,7 @@ export function PublicNoticeBanner({
           : "border-b border-brand-from/25 bg-surface-muted text-foreground"
       }
     >
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-2 text-xs sm:px-6 sm:text-sm lg:px-10 2xl:px-12">
+      <Container className="flex items-center justify-between gap-3 py-2 text-xs sm:text-sm">
         <div className="flex min-w-0 items-center gap-2">
           {isWarning ? (
             <AlertTriangle
@@ -105,7 +106,7 @@ export function PublicNoticeBanner({
             <X className="h-4 w-4" />
           </button>
         )}
-      </div>
+      </Container>
     </div>
   );
 }

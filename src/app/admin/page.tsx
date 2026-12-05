@@ -12,6 +12,7 @@ import {
   Settings,
 } from "lucide-react";
 import { getAdminDashboardData } from "@/app/admin/dashboard-queries";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import { AdminShell } from "@/components/AdminShell";
 import { OpenStatusBadge } from "@/components/OpenStatusBadge";
 import { ProductImage } from "@/components/ProductImage";
@@ -88,65 +89,58 @@ async function AdminDashboardContent() {
     <AdminShell userName={displayName} userImage={session.user?.image}>
       <div className="space-y-6">
         {/* Header & Quick Actions */}
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Welcome, {displayName}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Overview of {data.settings.name}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/admin/products/new"
-              className="brand-gradient-bg inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 sm:text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Add product
-            </Link>
-            <Link
-              href="/admin/discounts/new"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-surface-muted sm:text-sm"
-            >
-              <Percent className="h-4 w-4 text-brand-to" />
-              Add discount
-            </Link>
-            <Link
-              href="/catalog"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-surface-muted sm:text-sm"
-            >
-              Open catalog
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href="/admin/qr"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-surface-muted sm:text-sm"
-            >
-              <QrCode className="h-4 w-4 text-brand-to" />
-              QR poster
-            </Link>
-            <Link
-              href="/catalog/price-list"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-surface-muted sm:text-sm"
-            >
-              <Printer className="h-4 w-4 text-brand-to" />
-              Price list
-            </Link>
-            <Link
-              href="/admin/products/prices"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground hover:bg-surface-muted sm:text-sm"
-            >
-              <IndianRupee className="h-4 w-4 text-brand-to" />
-              Update prices
-            </Link>
-          </div>
-        </div>
+        <AdminPageHeader
+          title={`Welcome, ${displayName}`}
+          description={`Overview of ${data.settings.name}`}
+          primaryAction={{
+            label: "Add product",
+            href: "/admin/products/new",
+            icon: <Plus className="h-4 w-4" />,
+          }}
+          secondaryActions={
+            <>
+              <Link
+                href="/admin/discounts/new"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+              >
+                <Percent className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                Add discount
+              </Link>
+              <Link
+                href="/catalog"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+              >
+                Open catalog
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/admin/qr"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+              >
+                <QrCode className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                QR poster
+              </Link>
+              <Link
+                href="/catalog/price-list"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+              >
+                <Printer className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                Price list
+              </Link>
+              <Link
+                href="/admin/products/prices"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted sm:text-sm"
+              >
+                <IndianRupee className="h-4 w-4 text-brand-to" aria-hidden="true" />
+                Update prices
+              </Link>
+            </>
+          }
+        />
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

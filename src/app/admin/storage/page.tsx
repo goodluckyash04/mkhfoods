@@ -9,6 +9,7 @@ import {
   checkStorageBudget,
   getStorageLimitsBytes,
 } from "@/lib/images/helpers";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import { AdminShell } from "@/components/AdminShell";
 
 export const metadata = {
@@ -55,14 +56,10 @@ async function StorageContent() {
   return (
     <AdminShell userName={displayName} userImage={session.user?.image}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Database Storage
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Read-only Neon Postgres capacity meter and product image usage.
-          </p>
-        </div>
+        <AdminPageHeader
+          title="Database Storage"
+          description="Read-only Neon Postgres capacity meter and product image usage."
+        />
 
         {isWarning && (
           <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

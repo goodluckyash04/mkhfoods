@@ -133,11 +133,33 @@ const PREV_DAY: Record<WeekdayKey, WeekdayKey> = {
   sun: "sat",
 };
 
-export function isOpenNow(
-  hours: OpeningHoursMap,
-  now: Date = new Date(),
-  tz: string = "Asia/Kolkata",
-): boolean {
+const DAY_ORDER: WeekdayKey[] = [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+  "sun",
+];
+
+/**
+ * Formats "HH:MM" (24h) into compact 12h text such as "9 AM" or "9:30 PM".
+ */
+export function formatShortTime(hhmm: string): string {
+  const mins = parseTimeToMinutes(hhmm);
+  if (mins === null) return hhmm;
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return m === 0 ? `${h12} ${period}` : `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
+function getLocalDayAndMinutes(
+  now: Date,
+  tz: string,
+): { todayKey: WeekdayKey; curMin: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     weekday: "short",
@@ -156,35 +178,105 @@ export function isOpenNow(
     10,
   );
 
-  const todayKey = SHORT_TO_KEY[weekdayPart] ?? "mon";
-  const curMin = (hourRaw === 24 ? 0 : hourRaw) * 60 + minuteRaw;
+  return {
+    todayKey: SHORT_TO_KEY[weekdayPart] ?? "mon",
+    curMin: (hourRaw === 24 ? 0 : hourRaw) * 60 + minuteRaw,
+  };
+}
+
+export type OpenStatusSummary = {
+  isOpen: boolean;
+  label: string;
+  shortLabel: string;
+};
+
+/**
+ * Returns compact open/closed status text for headers & footers:
+ * e.g. "Open · until 9 PM" or "Closed · opens 9 AM tomorrow".
+ */
+export function getOpenStatusSummary(
+  hours: OpeningHoursMap,
+  now: Date = new Date(),
+  tz: string = "Asia/Kolkata",
+): OpenStatusSummary {
+  const { todayKey, curMin } = getLocalDayAndMinutes(now, tz);
 
   const today = hours[todayKey];
   if (today && !today.closed) {
     const openMin = parseTimeToMinutes(today.open);
     const closeMin = parseTimeToMinutes(today.close);
     if (openMin !== null && closeMin !== null) {
-      if (closeMin > openMin) {
-        if (curMin >= openMin && curMin < closeMin) return true;
-      } else if (closeMin < openMin) {
-        // Overnight schedule starting today (e.g., 18:00 -> 02:00)
-        if (curMin >= openMin) return true;
+      if (
+        (closeMin > openMin && curMin >= openMin && curMin < closeMin) ||
+        (closeMin < openMin && curMin >= openMin)
+      ) {
+        return {
+          isOpen: true,
+          label: `Open · until ${formatShortTime(today.close)}`,
+          shortLabel: "Open",
+        };
       }
     }
   }
 
-  // Check overnight spill-over from yesterday
-  const yesterdayKey = PREV_DAY[todayKey];
-  const yesterday = hours[yesterdayKey];
+  // Overnight spill-over from yesterday
+  const yesterday = hours[PREV_DAY[todayKey]];
   if (yesterday && !yesterday.closed) {
     const yOpen = parseTimeToMinutes(yesterday.open);
     const yClose = parseTimeToMinutes(yesterday.close);
-    if (yOpen !== null && yClose !== null && yClose < yOpen) {
-      if (curMin < yClose) return true;
+    if (yOpen !== null && yClose !== null && yClose < yOpen && curMin < yClose) {
+      return {
+        isOpen: true,
+        label: `Open · until ${formatShortTime(yesterday.close)}`,
+        shortLabel: "Open",
+      };
     }
   }
 
-  return false;
+  // Closed right now: check if opening later today
+  if (today && !today.closed) {
+    const openMin = parseTimeToMinutes(today.open);
+    if (openMin !== null && curMin < openMin) {
+      return {
+        isOpen: false,
+        label: `Closed · opens ${formatShortTime(today.open)}`,
+        shortLabel: "Closed",
+      };
+    }
+  }
+
+  // Look ahead up to 7 days for next opening
+  const todayIdx = DAY_ORDER.indexOf(todayKey);
+  for (let offset = 1; offset <= 7; offset++) {
+    const nextKey = DAY_ORDER[(todayIdx + offset) % 7];
+    const slot = hours[nextKey];
+    if (slot && !slot.closed && parseTimeToMinutes(slot.open) !== null) {
+      const timeStr = formatShortTime(slot.open);
+      const dayLabel =
+        offset === 1
+          ? "tomorrow"
+          : (WEEKDAYS.find((w) => w.key === nextKey)?.short ?? nextKey);
+      return {
+        isOpen: false,
+        label: `Closed · opens ${timeStr} ${dayLabel}`,
+        shortLabel: "Closed",
+      };
+    }
+  }
+
+  return {
+    isOpen: false,
+    label: "Closed",
+    shortLabel: "Closed",
+  };
+}
+
+export function isOpenNow(
+  hours: OpeningHoursMap,
+  now: Date = new Date(),
+  tz: string = "Asia/Kolkata",
+): boolean {
+  return getOpenStatusSummary(hours, now, tz).isOpen;
 }
 
 export function isAnnouncementActive(

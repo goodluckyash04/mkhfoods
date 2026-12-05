@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import {
   deleteDiscountAction,
   duplicateDiscountAction,
@@ -92,24 +93,15 @@ export function DiscountsListClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Discounts &amp; Offers
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Schedule percent or flat offers. Window times use{" "}
-            <span className="font-medium text-foreground">{timezone}</span>.
-          </p>
-        </div>
-        <Link
-          href="/admin/discounts/new"
-          className="brand-gradient-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
-        >
-          <Plus className="h-4 w-4" />
-          New Discount
-        </Link>
-      </div>
+      <AdminPageHeader
+        title="Discounts & Offers"
+        description={`Schedule percent or flat offers. Window times use ${timezone}.`}
+        primaryAction={{
+          label: "New Discount",
+          href: "/admin/discounts/new",
+          icon: <Plus className="h-4 w-4" />,
+        }}
+      />
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">

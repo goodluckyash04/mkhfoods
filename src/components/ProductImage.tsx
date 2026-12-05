@@ -50,6 +50,7 @@ export function ProductImage({
       width={width ?? image.width}
       height={height ?? image.height}
       loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       style={{
         backgroundImage: `url("${image.blurDataUrl}")`,

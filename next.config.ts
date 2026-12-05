@@ -45,6 +45,13 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      {
+        source: "/admin/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        ],
+      },
       // Service worker: browser must always fetch a fresh copy so it can
       // detect updates. Service-Worker-Allowed extends scope to the root.
       {

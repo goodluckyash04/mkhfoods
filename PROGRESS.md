@@ -240,5 +240,70 @@
 - [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ### Chunk 8 — Final hardening and release
-- [ ] Security review, Lighthouse mobile audit (>= 90 public pages), Settings JSON export, `pg_dump` backup/restore docs, README & final regression checklist
-- [ ] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+- [x] Security review, Lighthouse mobile audit (>= 90 public pages), Settings JSON export (`/admin/settings/export`), `pg_dump` backup/restore docs, README & final regression checklist
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+---
+
+## Phase 8: Premium Public Design, Admin Navigation and Product-List Polish
+
+### Chunk 1 — Admin shell: mobile navigation and sidebar
+- [x] Fixed mobile bottom tab bar (5 items: QR, Products, Dashboard centered, Catalog, More) + "More" bottom sheet (Discounts, Categories, Tags, Featured, Prices, Settings, Storage, Sign out), safe-area padding, 44 px touch targets, active highlighting, and non-overlapping page bottom padding
+- [x] Full-height sticky desktop sidebar (`h-dvh`, sticky) with top logo, scrollable middle nav list, and pinned single-row profile + sign-out footer
+- [x] Consistent admin page headers (title, optional short description, right-aligned primary action collapsing to icon button on mobile), consistent spacing, zero horizontal overflow at 320 px
+- [ ] Before/after screenshots at 360, 768, and 1440 px (skipped: Chrome remote debugging unavailable for authenticated `/admin`)
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 2 — Product list: row actions and sorting
+- [x] Keep only Featured star visible per row/card; move remaining actions into accessible three-dot dropdown menu (bottom sheet on mobile) with destructive actions separated last; clicking row/name opens Edit
+- [x] URL-backed DB-level sorting (Name, Category, Price on desktop table headers with `aria-sort` + Manual order default; mobile Sort dropdown; Availability + All-tab status moved inside Product cell instead of extra Status/Updated/Availability columns)
+- [x] Preserve pagination, bulk selection/actions, `returnTo` round-trip, and constrain drag-and-drop reorder mode to Manual order + single category/group with disabled tooltip otherwise
+- [ ] Before/after screenshots at 360, 768, and 1440 px (skipped: Chrome remote debugging unavailable for authenticated `/admin/products`)
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 3 — Public home page redesign (premium, compact)
+- [x] Remove "How to order", standalone location lines, and catalog top intro text across home, catalog, and footer
+- [x] Slim sticky scrolled-blur header (compact logo/name, expandable search, basket button, compact open/closed chip with weekly-hours popover)
+- [x] Minimal premium footer (logo, contact icon buttons, compact open/closed chip, copyright only)
+- [x] Compact hero highlight (featured offer/product image + Browse catalog & WhatsApp CTAs), Offers strip, Recommended scroll-snap/grid row, category image tiles, slim final catalog CTA, ultrawide fluid grids
+- [x] Before/after screenshots at 360, 768, and 1440 px + summary of changes
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 4 — Catalog page redesign
+- [x] Sticky top bar only (search, filter trigger, horizontal scrollable category chips with fade edges on mobile) + small elegant section headings
+- [x] Image-first product card (4:3 crop, hover zoom, muted local-language name, single-line icon tags with tooltips, large clear price, compact variant/option selector, add/stepper CTA, non-overlapping ribbons, sold-out dimming)
+- [x] Grid/list toggle, improved skeletons, refined empty state, floating basket pill (count + approximate total), smooth filter sheet, and matching product detail page with sticky mobile add-to-basket bar
+- [x] Before/after screenshots at 360, 768, and 1440 px + summary of changes
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 5 — Verification
+- [x] Lighthouse (mobile) on `/`, `/catalog`, product detail + fix media/CLS/font regressions (authenticated `/admin` audit in manual checklist)
+- [x] Responsive sweep at 320, 360, 390, 768, 1024, 1440, 1920, and 2560 px (iOS Safari / Android Chrome checks in manual checklist)
+- [x] Confirm removed sections absent across routes/sitemap/JSON-LD, admin bottom bar never overlaps content, sidebar sign-out stays pinned
+- [x] Final verification & `PROGRESS.md` update
+
+---
+
+## Phase 8B: Design Correction (Public Home and Catalog)
+
+### Chunk 1 — Product card
+- [x] Compact fluid card grid (`grid-cols-[repeat(auto-fill,minmax(150px,1fr))]` mobile, `sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]` tablet/desktop, 16 px gap, card max-width ~280 px)
+- [x] 4:3 rounded-xl image with non-overlapping 11–12 px badge and offer ribbons
+- [x] Restored content hierarchy: name (15 px medium, max 2 lines), local-language name (12 px muted when present), description (13 px muted, clamped 2 lines when present), tag text chips (tiny icon + label, max 2 + `+N`), variants segmented pills only when > 1 variant, options only when available
+- [x] Price row with inline right-aligned compact pill Add button (34–36 px high) / inline stepper / disabled `Sold out` label and >= 40 px touch hit-areas
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 2 — Catalog layout, filters and mobile header
+- [x] Shared centered container (`max-w-[1360px]`, `2xl:max-w-[1600px]`, `min-[1920px]:max-w-[1760px]`) aligned across header, toolbar, sections, and footer
+- [x] Single sticky toolbar row (search, sort dropdown, Filters popover/bottom sheet, grid/list toggle) + removable active filter chips; compact list view row
+- [x] Sticky mobile bar (`<= 48 px` top bar with Search & Filters always accessible + collapsible `40 px` category chip strip) and `dvh` sizing
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 3 — Home page
+- [x] Compact hero card (max ~280 px desktop height, 40% left image; 16:9 stacked on mobile), aligned container & mobile slim header
+- [x] Recommended scroll-snap/grid row (up to 8 compact cards), Offers strip with compact cards, Categories `minmax(180px, 1fr)` tiles (hidden when <= 1 category), slimmer menu CTA
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+
+### Chunk 4 — Verification
+- [x] Compare widths (`320–2560 px`) against requirements, run mobile Lighthouse on `/`, `/catalog`, and `/catalog/[slug]`, refine footer spacing, ultrawide gutters, distinct tag vs variant UI, price change animation, and sticky search/filter navbar
+- [x] Final `PROGRESS.md` update & regression checklist (`lint`, `tsc`, `test`, `build`)

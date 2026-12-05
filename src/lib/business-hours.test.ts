@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_OPENING_HOURS,
+  formatShortTime,
+  getOpenStatusSummary,
   isAnnouncementActive,
   isOpenNow,
   normalizeIndianPhone,
@@ -57,6 +59,43 @@ describe("isOpenNow", () => {
     // Sunday 02:30 IST = Saturday 21:00 UTC (closed)
     const sun230amIst = new Date("2026-11-28T21:00:00Z");
     expect(isOpenNow(overnightHours, sun230amIst, "Asia/Kolkata")).toBe(false);
+  });
+});
+
+describe("formatShortTime & getOpenStatusSummary", () => {
+  it("formats 24h times concisely", () => {
+    expect(formatShortTime("09:00")).toBe("9 AM");
+    expect(formatShortTime("21:00")).toBe("9 PM");
+    expect(formatShortTime("13:30")).toBe("1:30 PM");
+    expect(formatShortTime("00:00")).toBe("12 AM");
+  });
+
+  it("describes open until close, opens later today, opens tomorrow, and opens next open weekday", () => {
+    // Mon 10:30 IST
+    const monMorning = new Date("2026-11-30T05:00:00Z");
+    expect(getOpenStatusSummary(DEFAULT_OPENING_HOURS, monMorning, "Asia/Kolkata")).toEqual({
+      isOpen: true,
+      label: "Open · until 8 PM",
+      shortLabel: "Open",
+    });
+
+    // Mon 07:00 IST = 01:30 UTC
+    const monEarly = new Date("2026-11-30T01:30:00Z");
+    expect(getOpenStatusSummary(DEFAULT_OPENING_HOURS, monEarly, "Asia/Kolkata").label).toBe(
+      "Closed · opens 9 AM",
+    );
+
+    // Mon 21:00 IST (Tue is open at 09:00)
+    const monNight = new Date("2026-11-30T15:30:00Z");
+    expect(getOpenStatusSummary(DEFAULT_OPENING_HOURS, monNight, "Asia/Kolkata").label).toBe(
+      "Closed · opens 9 AM tomorrow",
+    );
+
+    // Sat 21:00 IST = 15:30 UTC (Sun is closed, Mon opens 09:00)
+    const satNight = new Date("2026-11-28T15:30:00Z");
+    expect(getOpenStatusSummary(DEFAULT_OPENING_HOURS, satNight, "Asia/Kolkata").label).toBe(
+      "Closed · opens 9 AM Mon",
+    );
   });
 });
 

@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/AdminPageHeader";
 import {
   createCategoryAction,
   moveCategoryAction,
@@ -236,39 +237,28 @@ export function CategoriesManager({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Categories
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Drag handles or use up/down buttons to reorder categories and
-            groups.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {archivedCount > 0 && (
+      <AdminPageHeader
+        title="Categories"
+        description="Drag handles or use up/down buttons to reorder categories and groups."
+        primaryAction={{
+          label: "Add category",
+          onClick: openCreateCategory,
+          icon: <Plus className="h-4 w-4" />,
+        }}
+        secondaryActions={
+          archivedCount > 0 ? (
             <button
               type="button"
               onClick={() => setShowArchived((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground sm:text-sm"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground sm:text-sm"
             >
               {showArchived
                 ? "Hide archived"
                 : `Show archived (${archivedCount})`}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={openCreateCategory}
-            className="brand-gradient-bg inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
-          >
-            <Plus className="h-4 w-4" />
-            Add category
-          </button>
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {visibleCategories.length === 0 ? (
         <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm sm:p-12">

@@ -24,6 +24,10 @@ import {
   productVariants,
   tags,
 } from "@/db/schema";
+import {
+  DEFAULT_PRODUCT_SORT,
+  type ProductSortKey,
+} from "@/lib/admin-product-sort";
 
 export type ProductStatusFilter = "published" | "draft" | "archived" | "all";
 export type ProductAvailabilityFilter =
@@ -31,7 +35,7 @@ export type ProductAvailabilityFilter =
   | "available"
   | "sold_out"
   | "seasonal";
-export type ProductSort = "newest" | "name" | "price_asc" | "price_desc" | "order";
+export type ProductSort = ProductSortKey;
 
 export type ProductsQueryParams = {
   status: ProductStatusFilter;
@@ -58,6 +62,7 @@ export type ProductListItem = {
   defaultPrice: string | null;
   defaultUnit: string | null;
   variantCount: number;
+  updatedAt: string;
   tags: Array<{ id: string; name: string; icon: string | null }>;
   primaryImage: ProductImageMeta | null;
 };
@@ -205,23 +210,69 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
 
   const orderClause = (() => {
     switch (params.sort) {
-      case "name":
-        return [asc(products.name), desc(products.createdAt)];
+      case "name_asc":
+        return [asc(sql`lower(${products.name})`), asc(products.id)];
+      case "name_desc":
+        return [desc(sql`lower(${products.name})`), desc(products.id)];
+      case "category_asc":
+        return [
+          asc(sql`lower(COALESCE(${categories.name}, ''))`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
+      case "category_desc":
+        return [
+          desc(sql`lower(COALESCE(${categories.name}, ''))`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
       case "price_asc":
         return [
-          asc(sql`COALESCE(${productVariants.price}, 999999)`),
-          asc(products.name),
+          asc(sql`COALESCE(${productVariants.price}, 9999999)`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
         ];
       case "price_desc":
         return [
-          desc(sql`COALESCE(${productVariants.price}, 0)`),
-          asc(products.name),
+          desc(sql`COALESCE(${productVariants.price}, -1)`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
         ];
-      case "order":
-        return [asc(products.sortOrder), asc(products.name)];
-      case "newest":
+      case "status_asc":
+        return [
+          asc(sql`${products.status}::text`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
+      case "status_desc":
+        return [
+          desc(sql`${products.status}::text`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
+      case "availability_asc":
+        return [
+          asc(sql`${products.availability}::text`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
+      case "availability_desc":
+        return [
+          desc(sql`${products.availability}::text`),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
+      case "updated_asc":
+        return [asc(products.updatedAt), asc(products.id)];
+      case "updated_desc":
+        return [desc(products.updatedAt), desc(products.id)];
+      case DEFAULT_PRODUCT_SORT:
       default:
-        return [desc(products.createdAt), asc(products.name)];
+        return [
+          asc(products.sortOrder),
+          asc(sql`lower(${products.name})`),
+          asc(products.id),
+        ];
     }
   })();
 
@@ -235,10 +286,12 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
       badge: products.badge,
       isFeatured: products.isFeatured,
       categoryId: products.categoryId,
+      updatedAt: products.updatedAt,
       defaultPrice: productVariants.price,
       defaultUnit: productVariants.unit,
     })
     .from(products)
+    .leftJoin(categories, eq(products.categoryId, categories.id))
     .leftJoin(
       productVariants,
       and(
@@ -312,6 +365,7 @@ export async function getAdminProductsList(params: ProductsQueryParams) {
       defaultPrice: row.defaultPrice,
       defaultUnit: row.defaultUnit,
       variantCount: variantCountMap.get(row.id) ?? 0,
+      updatedAt: row.updatedAt.toISOString(),
       tags: productTagsMap.get(row.id) ?? [],
       primaryImage: primaryImageMap.get(row.id) ?? null,
     };
