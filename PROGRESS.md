@@ -236,8 +236,8 @@
 - [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ### Chunk 7 — PWA
-- [ ] Web App Manifest, hand-written `public/sw.js` (stale-while-revalidate for catalog/images, never cache `/admin`/`/login`/`/api`), `/offline` page, install prompt, and offline basket behavior
-- [ ] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
+- [x] Web App Manifest, hand-written `public/sw.js` (stale-while-revalidate for catalog/images, never cache `/admin`/`/login`/`/api`), `/offline` page, install prompt, and offline basket behavior
+- [x] Verify `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`
 
 ### Chunk 8 — Final hardening and release
 - [ ] Security review, Lighthouse mobile audit (>= 90 public pages), Settings JSON export, `pg_dump` backup/restore docs, README & final regression checklist

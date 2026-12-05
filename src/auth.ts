@@ -30,18 +30,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/auth/error",
   },
   callbacks: {
-    signIn({ user, profile }) {
-      const candidateEmail = (user.email ?? profile?.email ?? "").trim();
-      if (profile && profile.email_verified !== true) {
-        const params = new URLSearchParams({ error: "UnverifiedEmail" });
+    signIn({ user, account, profile }) {
+      const candidateEmail = (
+        account?.provider === "google"
+          ? profile?.email
+          : user.email
+      )?.trim();
+
+      if (
+        account?.provider === "google" &&
+        profile?.email_verified !== true
+      ) {
+        const params = new URLSearchParams({
+          error: "UnverifiedEmail",
+        });
+
         if (candidateEmail) params.set("email", candidateEmail);
+
         return `/auth/error?${params.toString()}`;
       }
+
       if (!isAdminEmail(candidateEmail)) {
-        const params = new URLSearchParams({ error: "AccessDenied" });
+        const params = new URLSearchParams({
+          error: "AccessDenied",
+        });
+
         if (candidateEmail) params.set("email", candidateEmail);
+
         return `/auth/error?${params.toString()}`;
       }
+
       return true;
     },
     jwt({ token, user }) {

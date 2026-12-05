@@ -101,7 +101,7 @@ self.addEventListener("fetch", (event) => {
 
   // 5. Everything else (catalog JSON, images, fonts, manifests) —
   //    stale-while-revalidate.
-  event.respondWith(staleWhileRevalidate(request, DYNAMIC_CACHE));
+  event.respondWith(staleWhileRevalidate(request, DYNAMIC_CACHE, event));
 });
 
 // ---------------------------------------------------------------------------
@@ -115,12 +115,16 @@ self.addEventListener("fetch", (event) => {
 async function cacheFirst(request, cacheName) {
   const cached = await caches.match(request);
   if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(cacheName);
-    cache.put(request, response.clone());
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(cacheName);
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    return new Response("Offline", { status: 503 });
   }
-  return response;
 }
 
 /**
@@ -128,7 +132,7 @@ async function cacheFirst(request, cacheName) {
  * always fetch in the background to refresh the cache.
  * Entries older than MAX_AGE_MS are treated as missing (fetch-only).
  */
-async function staleWhileRevalidate(request, cacheName) {
+async function staleWhileRevalidate(request, cacheName, event) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
 
@@ -154,8 +158,10 @@ async function staleWhileRevalidate(request, cacheName) {
     // Check age
     const cachedAt = Number(cached.headers.get("x-sw-cached-at") ?? 0);
     if (cachedAt && Date.now() - cachedAt < MAX_AGE_MS) {
-      // Serve stale; revalidate in background.
-      fetchAndStore; // fire-and-forget
+      // Serve stale; keep worker alive while background revalidation finishes.
+      if (event && typeof event.waitUntil === "function") {
+        event.waitUntil(fetchAndStore);
+      }
       return cached;
     }
     // Too old — wait for fresh response.

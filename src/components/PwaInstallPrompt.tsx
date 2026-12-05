@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Download } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Download, Smartphone, X } from "lucide-react";
 
 /**
  * BeforeInstallPromptEvent is not in the standard lib; type it locally.
@@ -14,21 +15,33 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISSED_KEY = "mkh-pwa-install-dismissed";
 
 /**
- * Shows a bottom banner asking the user to install the app.
+ * Shows a bottom banner asking the user to install the app on public pages.
  * Hides itself once dismissed (persisted in localStorage) or after install.
- * Only appears on devices that support the beforeinstallprompt API (Android /
- * Chrome/Edge on desktop). On iOS the user is shown a manual guide.
+ * Positioned clear of the floating Enquiry Basket button on bottom-right.
  */
 export function PwaInstallPrompt() {
+  const pathname = usePathname();
+  const isPrivateRoute =
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/auth");
+
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (isPrivateRoute) return;
+
     // Don't show if already dismissed or already installed (standalone mode)
+    try {
+      if (localStorage.getItem(DISMISSED_KEY)) return;
+    } catch {
+      // Ignore storage restrictions
+    }
+
     if (
-      localStorage.getItem(DISMISSED_KEY) ||
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone
     ) {
@@ -39,27 +52,31 @@ export function PwaInstallPrompt() {
     const isIos =
       /iphone|ipad|ipod/i.test(navigator.userAgent) && !("MSStream" in window);
     if (isIos) {
-      // Delay so it doesn't flash immediately on page load
       const t = setTimeout(() => setShowIosGuide(true), 3000);
       return () => clearTimeout(t);
     }
 
     // Android / Chrome / Edge
+    let revealTimer: ReturnType<typeof setTimeout> | null = null;
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      // Delay so it doesn't interrupt first meaningful paint
-      setTimeout(() => setVisible(true), 2000);
+      revealTimer = setTimeout(() => setVisible(true), 2000);
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      if (revealTimer) clearTimeout(revealTimer);
     };
-  }, []);
+  }, [isPrivateRoute]);
 
   const dismiss = () => {
-    localStorage.setItem(DISMISSED_KEY, "1");
+    try {
+      localStorage.setItem(DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage restrictions
+    }
     setVisible(false);
     setShowIosGuide(false);
   };
@@ -74,32 +91,37 @@ export function PwaInstallPrompt() {
     }
   };
 
+  if (isPrivateRoute) return null;
+
   if (showIosGuide) {
     return (
       <div
-        role="banner"
+        role="region"
         aria-label="Install app"
-        className="fixed bottom-0 inset-x-0 z-50 p-4 bg-white dark:bg-neutral-900 border-t border-border shadow-lg"
+        className="fixed inset-x-4 bottom-20 z-30 rounded-2xl border border-border bg-surface p-4 shadow-xl sm:right-auto sm:bottom-6 sm:left-6 sm:w-80 print:hidden"
       >
         <button
+          type="button"
           onClick={dismiss}
-          aria-label="Dismiss"
-          className="absolute top-3 right-3 p-1 rounded-full text-muted-foreground hover:bg-muted"
+          aria-label="Dismiss install prompt"
+          className="absolute top-3 right-3 cursor-pointer rounded-full p-1 text-muted-foreground hover:bg-surface-muted hover:text-foreground"
         >
           <X size={18} />
         </button>
-        <div className="flex items-start gap-3 max-w-sm mx-auto">
-          <span className="text-2xl mt-0.5">📱</span>
-          <div className="text-sm text-foreground">
-            <p className="font-semibold mb-1">Add to Home Screen</p>
+        <div className="flex items-start gap-3 pr-5">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-brand-to">
+            <Smartphone className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="text-xs text-foreground sm:text-sm">
+            <p className="mb-1 font-semibold">Add to Home Screen</p>
             <p className="text-muted-foreground">
-              Tap the{" "}
-              <span className="font-medium text-foreground">Share</span> button
-              in Safari, then{" "}
+              Tap{" "}
+              <span className="font-medium text-foreground">Share</span> in
+              Safari, then{" "}
               <span className="font-medium text-foreground">
                 &ldquo;Add to Home Screen&rdquo;
               </span>{" "}
-              for quick access.
+              for quick offline access.
             </p>
           </div>
         </div>
@@ -111,28 +133,29 @@ export function PwaInstallPrompt() {
 
   return (
     <div
-      role="banner"
+      role="region"
       aria-label="Install app"
-      className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-auto sm:right-4 sm:w-80 z-50 rounded-2xl bg-white dark:bg-neutral-900 border border-border shadow-2xl p-4"
+      className="fixed inset-x-4 bottom-20 z-30 rounded-2xl border border-border bg-surface p-4 shadow-2xl sm:right-auto sm:bottom-6 sm:left-6 sm:w-80 print:hidden"
     >
       <button
+        type="button"
         onClick={dismiss}
-        aria-label="Dismiss"
-        className="absolute top-3 right-3 p-1 rounded-full text-muted-foreground hover:bg-muted"
+        aria-label="Dismiss install prompt"
+        className="absolute top-3 right-3 cursor-pointer rounded-full p-1 text-muted-foreground hover:bg-surface-muted hover:text-foreground"
       >
         <X size={18} />
       </button>
 
-      <div className="flex items-center gap-3 mb-3">
+      <div className="mb-3 flex items-center gap-3 pr-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/icon-192.png"
           alt=""
-          className="w-12 h-12 rounded-xl flex-shrink-0"
+          className="h-12 w-12 shrink-0 rounded-xl border border-border"
         />
         <div>
-          <p className="font-semibold text-sm text-foreground leading-tight">
-            Install MKH Catalog
+          <p className="text-sm font-semibold leading-tight text-foreground">
+            Install Catalog App
           </p>
           <p className="text-xs text-muted-foreground">
             Quick access — works offline
@@ -141,10 +164,11 @@ export function PwaInstallPrompt() {
       </div>
 
       <button
+        type="button"
         onClick={install}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary text-white text-sm font-semibold py-2.5 transition hover:opacity-90 active:scale-95"
+        className="brand-gradient-bg flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
       >
-        <Download size={16} />
+        <Download size={16} aria-hidden="true" />
         Install
       </button>
     </div>

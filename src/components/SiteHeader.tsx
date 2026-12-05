@@ -11,6 +11,9 @@ function getHeaderLogoPath(): string | null {
   if (fs.existsSync(path.join(brandDir, "transparent_logo.png"))) {
     return "/brand/transparent_logo.png";
   }
+  if (fs.existsSync(path.join(brandDir, "transperent_logo.png"))) {
+    return "/brand/transperent_logo.png";
+  }
   if (fs.existsSync(path.join(brandDir, "full_logo.png"))) {
     return "/brand/full_logo.png";
   }

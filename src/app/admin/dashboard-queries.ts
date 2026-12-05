@@ -31,7 +31,7 @@ export async function getAdminDashboardData() {
         archived: sql<number>`count(*) FILTER (WHERE ${products.status} = 'archived')::int`,
         soldOut: sql<number>`count(*) FILTER (WHERE ${products.status} != 'archived' AND ${products.availability} = 'sold_out')::int`,
         featured: sql<number>`count(*) FILTER (WHERE ${products.status} = 'published' AND ${products.isFeatured} = true)::int`,
-        missingDescription: sql<number>`count(*) FILTER (WHERE ${products.status} != 'archived' AND trim(${products.description}) = '')::int`,
+        missingDescription: sql<number>`count(*) FILTER (WHERE ${products.status} != 'archived' AND coalesce(trim(${products.description}), '') = '')::int`,
       })
       .from(products),
     db

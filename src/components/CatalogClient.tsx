@@ -37,6 +37,13 @@ export function CatalogClient({ catalog }: CatalogClientProps) {
   );
 
   const [searchInput, setSearchInput] = useState(filters.q);
+  const [prevUrlQ, setPrevUrlQ] = useState(filters.q);
+  if (filters.q !== prevUrlQ) {
+    setPrevUrlQ(filters.q);
+    if (searchInput.trim() !== filters.q.trim()) {
+      setSearchInput(filters.q);
+    }
+  }
   const [activeCategorySlug, setActiveCategorySlug] = useState<string>(
     catalog.categories[0]?.slug ?? "",
   );

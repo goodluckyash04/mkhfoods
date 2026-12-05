@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WifiOff } from "lucide-react";
+import { OfflineRetryButton } from "@/components/OfflineRetryButton";
 
 export const metadata: Metadata = {
   title: "You're Offline",
@@ -11,36 +13,29 @@ export const metadata: Metadata = {
  */
 export default function OfflinePage() {
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center gap-6 px-6 text-center">
-      {/* Icon */}
-      <div className="text-7xl" role="img" aria-label="No internet">
-        📶
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-surface-muted text-brand-to shadow-xs">
+        <WifiOff className="h-8 w-8" aria-hidden="true" />
       </div>
 
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           You&rsquo;re offline
         </h1>
-        <p className="text-muted-foreground max-w-sm">
+        <p className="max-w-sm text-sm text-muted-foreground">
           It looks like your internet connection is unavailable. Some pages you
           visited earlier may still be accessible from the catalog.
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Link
           href="/catalog"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white shadow transition hover:opacity-90 active:scale-95"
+          className="brand-gradient-bg inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
         >
           Try the catalog
         </Link>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-muted active:scale-95"
-        >
-          Retry
-        </button>
+        <OfflineRetryButton />
       </div>
 
       <p className="text-xs text-muted-foreground">

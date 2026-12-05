@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import { Toaster } from "sonner";
@@ -61,7 +62,9 @@ export default function RootLayout({
         {children}
         <Toaster richColors position="top-right" />
         <SwRegistrar />
-        <PwaInstallPrompt />
+        <Suspense fallback={null}>
+          <PwaInstallPrompt />
+        </Suspense>
       </body>
     </html>
   );

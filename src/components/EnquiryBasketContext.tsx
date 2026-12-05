@@ -414,12 +414,12 @@ export function EnquiryBasketProvider({
             type="button"
             onClick={openDrawer}
             aria-label={`Open enquiry basket (${itemCount} ${itemCount === 1 ? "item" : "items"})`}
-            className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] sm:right-6 sm:bottom-6 print:hidden"
+            className="brand-gradient-bg fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98] sm:right-6 sm:bottom-6 print:hidden"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             <span>Enquiry</span>
             {itemCount > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-brand-to">
                 {itemCount}
               </span>
             )}
@@ -456,7 +456,7 @@ export function EnquiryBasketProvider({
                       <button
                         type="button"
                         onClick={clearBasket}
-                        className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
                       >
                         Clear all
                       </button>
@@ -465,7 +465,7 @@ export function EnquiryBasketProvider({
                       type="button"
                       onClick={() => setIsOpen(false)}
                       aria-label="Close enquiry basket"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -485,7 +485,7 @@ export function EnquiryBasketProvider({
                   )}
 
                   {reconciled.lines.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center">
+                    <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-center">
                       <ShoppingBag
                         className="mx-auto h-8 w-8 text-muted-foreground/60"
                         aria-hidden="true"
@@ -516,7 +516,7 @@ export function EnquiryBasketProvider({
                               className={`rounded-xl border p-3 ${
                                 line.unavailable
                                   ? "border-amber-300 bg-amber-50/50"
-                                  : "border-border bg-card"
+                                  : "border-border bg-surface"
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
@@ -554,7 +554,7 @@ export function EnquiryBasketProvider({
                                     )
                                   }
                                   aria-label={`Remove ${line.productName} (${line.variantLabel})`}
-                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-red-600"
+                                  className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-muted hover:text-red-600"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -582,7 +582,7 @@ export function EnquiryBasketProvider({
                                       }
                                     }}
                                     aria-label={`Decrease ${line.productName} quantity`}
-                                    className="inline-flex h-7 w-7 items-center justify-center text-foreground transition-colors hover:bg-muted"
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-foreground transition-colors hover:bg-surface-muted"
                                   >
                                     <Minus className="h-3.5 w-3.5" />
                                   </button>
@@ -601,7 +601,7 @@ export function EnquiryBasketProvider({
                                       )
                                     }
                                     aria-label={`Increase ${line.productName} quantity`}
-                                    className="inline-flex h-7 w-7 items-center justify-center text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-foreground transition-colors hover:bg-surface-muted disabled:opacity-40"
                                   >
                                     <Plus className="h-3.5 w-3.5" />
                                   </button>
@@ -631,7 +631,7 @@ export function EnquiryBasketProvider({
                         })}
                       </ul>
 
-                      <div className="rounded-xl border border-border bg-muted/40 p-3">
+                      <div className="rounded-xl border border-border bg-surface-muted/70 p-3">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="text-sm font-semibold text-foreground">
                             Estimated Total
@@ -651,7 +651,7 @@ export function EnquiryBasketProvider({
                         </p>
                       </div>
 
-                      <div className="space-y-3 rounded-xl border border-border bg-card p-3">
+                      <div className="space-y-3 rounded-xl border border-border bg-surface p-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           Optional details
                         </p>
@@ -674,7 +674,7 @@ export function EnquiryBasketProvider({
                               }))
                             }
                             placeholder="e.g. Priya Patel"
-                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-brand-to focus:outline-none"
                           />
                         </div>
                         <div>
@@ -694,7 +694,7 @@ export function EnquiryBasketProvider({
                                 deliveryDate: e.target.value,
                               }))
                             }
-                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-brand-to focus:outline-none"
                           />
                         </div>
                         <div>
@@ -721,12 +721,12 @@ export function EnquiryBasketProvider({
                               }))
                             }
                             placeholder="Packing preferences, spice level, etc."
-                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-brand-to focus:outline-none"
                           />
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-border bg-muted/30 p-3">
+                      <div className="rounded-xl border border-border bg-surface-muted/50 p-3">
                         <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           Message preview
                         </p>
@@ -772,7 +772,7 @@ export function EnquiryBasketProvider({
                       <button
                         type="button"
                         disabled
-                        className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-muted px-4 py-2.5 text-sm font-semibold text-muted-foreground"
+                        className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-surface-muted px-4 py-2.5 text-sm font-semibold text-muted-foreground"
                       >
                         <MessageCircle
                           className="h-4 w-4"
@@ -787,7 +787,7 @@ export function EnquiryBasketProvider({
                         type="button"
                         onClick={handleCopyMessage}
                         disabled={activeLines.length === 0}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-50"
                       >
                         {copied ? (
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -800,9 +800,9 @@ export function EnquiryBasketProvider({
                       {settings.phonePrimary ? (
                         <a
                           href={phoneHref}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-muted"
                         >
-                          <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Phone className="h-3.5 w-3.5 text-brand-to" aria-hidden="true" />
                           Call us
                         </a>
                       ) : (

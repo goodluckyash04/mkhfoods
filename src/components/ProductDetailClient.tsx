@@ -507,7 +507,7 @@ export function ProductDetailClient({
                               selectedOptionIds,
                             )
                           }
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:opacity-90 sm:w-auto"
+                          className="brand-gradient-bg inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from sm:w-auto"
                         >
                           <Plus className="h-4 w-4" aria-hidden="true" />
                           Add to enquiry basket
@@ -518,7 +518,7 @@ export function ProductDetailClient({
 
                   return (
                     <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <div className="inline-flex items-center rounded-xl border border-primary bg-primary/5 p-1">
+                      <div className="inline-flex items-center rounded-xl border border-brand-to/60 bg-brand-from/10 p-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -539,11 +539,11 @@ export function ProductDetailClient({
                             }
                           }}
                           aria-label={`Decrease ${product.name} quantity`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/15"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-brand-to transition-colors hover:bg-brand-to/15"
                         >
                           <Minus className="h-4 w-4" />
                         </button>
-                        <span className="min-w-[4.5rem] px-3 text-center text-sm font-bold text-primary">
+                        <span className="min-w-[4.5rem] px-3 text-center text-sm font-bold text-brand-to">
                           {formatQty(qtyInBasket)} {activeVariant.unit}
                         </span>
                         <button
@@ -557,7 +557,7 @@ export function ProductDetailClient({
                             )
                           }
                           aria-label={`Increase ${product.name} quantity`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/15"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-brand-to transition-colors hover:bg-brand-to/15"
                         >
                           <Plus className="h-4 w-4" />
                         </button>
@@ -566,9 +566,9 @@ export function ProductDetailClient({
                       <button
                         type="button"
                         onClick={basket.openDrawer}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-surface-muted"
                       >
-                        <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ShoppingBag className="h-3.5 w-3.5 text-brand-to" aria-hidden="true" />
                         View basket
                       </button>
                     </div>
@@ -664,7 +664,7 @@ export function ProductDetailClient({
           <h2 className="text-xl font-bold tracking-tight text-foreground">
             You might also like
           </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {product.relatedProducts.map((rel) => (
               <CatalogProductCard key={rel.slug} product={rel} />
             ))}
