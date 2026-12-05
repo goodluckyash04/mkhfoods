@@ -3,7 +3,7 @@ import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { productTags, tags } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { TagsManager, type TagRow } from "@/components/TagsManager";
 
 export const metadata = {
@@ -11,8 +11,7 @@ export const metadata = {
 };
 
 async function TagsContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
 
   const [allTags, tagCounts] = await Promise.all([
     db.select().from(tags).orderBy(asc(tags.sortOrder), asc(tags.name)),
@@ -40,22 +39,12 @@ async function TagsContent() {
     productCount: countMap.get(t.id) ?? 0,
   }));
 
-  return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <TagsManager tags={rows} />
-    </AdminShell>
-  );
+  return <TagsManager tags={rows} />;
 }
 
 export default function AdminTagsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading tags...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <TagsContent />
     </Suspense>
   );

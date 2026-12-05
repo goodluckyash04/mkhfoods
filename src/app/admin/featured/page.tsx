@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { and, asc, eq } from "drizzle-orm";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import {
   FeaturedAdminClient,
   type FeaturedAdminItem,
@@ -15,8 +15,7 @@ export const metadata = {
 };
 
 async function FeaturedContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
 
   const [rows, allCategories] = await Promise.all([
     db
@@ -47,22 +46,12 @@ async function FeaturedContent() {
     primaryImage: imageMap.get(r.id) ?? null,
   }));
 
-  return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <FeaturedAdminClient initialItems={items} />
-    </AdminShell>
-  );
+  return <FeaturedAdminClient initialItems={items} />;
 }
 
 export default function AdminFeaturedPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading featured products...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <FeaturedContent />
     </Suspense>
   );

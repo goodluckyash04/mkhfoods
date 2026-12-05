@@ -3,7 +3,7 @@ import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, products } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import {
   CategoriesManager,
   type CategoryNode,
@@ -14,8 +14,7 @@ export const metadata = {
 };
 
 async function CategoriesContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
 
   const [allCategories, productCounts] = await Promise.all([
     db
@@ -63,22 +62,12 @@ async function CategoriesContent() {
     cat.children = childrenMap.get(cat.id) ?? [];
   }
 
-  return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <CategoriesManager categories={topLevel} />
-    </AdminShell>
-  );
+  return <CategoriesManager categories={topLevel} />;
 }
 
 export default function AdminCategoriesPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading categories...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <CategoriesContent />
     </Suspense>
   );

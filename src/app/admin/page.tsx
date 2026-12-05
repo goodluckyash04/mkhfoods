@@ -12,8 +12,8 @@ import {
   Settings,
 } from "lucide-react";
 import { getAdminDashboardData } from "@/app/admin/dashboard-queries";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { AdminPageHeader } from "@/components/AdminPageHeader";
-import { AdminShell } from "@/components/AdminShell";
 import { OpenStatusBadge } from "@/components/OpenStatusBadge";
 import { ProductImage } from "@/components/ProductImage";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -86,8 +86,7 @@ async function AdminDashboardContent() {
   ];
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* Header & Quick Actions */}
         <AdminPageHeader
           title={`Welcome, ${displayName}`}
@@ -431,19 +430,12 @@ async function AdminDashboardContent() {
           </div>
         </div>
       </div>
-    </AdminShell>
   );
 }
 
 export default function AdminPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading admin dashboard...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <AdminDashboardContent />
     </Suspense>
   );

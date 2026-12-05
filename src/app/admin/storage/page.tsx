@@ -9,8 +9,8 @@ import {
   checkStorageBudget,
   getStorageLimitsBytes,
 } from "@/lib/images/helpers";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { AdminPageHeader } from "@/components/AdminPageHeader";
-import { AdminShell } from "@/components/AdminShell";
 
 export const metadata = {
   title: "Storage",
@@ -23,8 +23,7 @@ function formatBytes(bytes: number): string {
 }
 
 async function StorageContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
 
   const [sizeResult, imageStatsRows, orphanCount] = await Promise.all([
     db.execute<{ size_bytes: string | number }>(
@@ -54,8 +53,7 @@ async function StorageContent() {
   const isWarning = percentUsed >= 80;
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <AdminPageHeader
           title="Database Storage"
           description="Read-only Neon Postgres capacity meter and product image usage."
@@ -142,19 +140,12 @@ async function StorageContent() {
           </div>
         </div>
       </div>
-    </AdminShell>
   );
 }
 
 export default function AdminStoragePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading storage metrics...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <StorageContent />
     </Suspense>
   );

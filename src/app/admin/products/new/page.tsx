@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin-auth";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { ProductForm } from "@/components/ProductForm";
 import { getProductFormOptions } from "@/app/admin/products/queries";
 
@@ -9,31 +9,22 @@ export const metadata = {
 };
 
 async function NewProductContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const options = await getProductFormOptions();
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <ProductForm
-        key="new-product"
-        categories={options.categories}
-        tags={options.tags}
-        existingProductNames={options.existingProductNames}
-      />
-    </AdminShell>
+    <ProductForm
+      key="new-product"
+      categories={options.categories}
+      tags={options.tags}
+      existingProductNames={options.existingProductNames}
+    />
   );
 }
 
 export default function NewProductPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading product form...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <NewProductContent />
     </Suspense>
   );

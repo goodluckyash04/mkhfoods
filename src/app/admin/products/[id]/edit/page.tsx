@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
 import { sanitizeReturnTo } from "@/lib/return-to";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import {
   ProductForm,
   type ProductFormInitialData,
@@ -24,8 +24,7 @@ type EditPageProps = {
 };
 
 async function EditProductContent({ params, searchParams }: EditPageProps) {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const { id } = await params;
   const { failedPhotos, returnTo } = await searchParams;
   const safeReturnTo = sanitizeReturnTo(returnTo);
@@ -96,30 +95,22 @@ async function EditProductContent({ params, searchParams }: EditPageProps) {
   };
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <ProductForm
-        initialData={initialData}
-        initialImages={initialImages}
-        failedPhotoNames={failedPhotos ?? null}
-        categories={options.categories}
-        tags={options.tags}
-        existingProductNames={options.existingProductNames}
-        returnTo={safeReturnTo}
-        affectingDiscounts={affectingDiscounts}
-      />
-    </AdminShell>
+    <ProductForm
+      initialData={initialData}
+      initialImages={initialImages}
+      failedPhotoNames={failedPhotos ?? null}
+      categories={options.categories}
+      tags={options.tags}
+      existingProductNames={options.existingProductNames}
+      returnTo={safeReturnTo}
+      affectingDiscounts={affectingDiscounts}
+    />
   );
 }
 
 export default function EditProductPage(props: EditPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading product...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <EditProductContent
         params={props.params}
         searchParams={props.searchParams}

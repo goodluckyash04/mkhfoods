@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getOrCreateAdminSettings } from "@/app/admin/settings/actions";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { BusinessSettingsForm } from "@/components/BusinessSettingsForm";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -9,26 +9,15 @@ export const metadata = {
 };
 
 async function SettingsContent() {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const settings = await getOrCreateAdminSettings();
 
-  return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <BusinessSettingsForm initialSettings={settings} />
-    </AdminShell>
-  );
+  return <BusinessSettingsForm initialSettings={settings} />;
 }
 
 export default function AdminSettingsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading settings...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <SettingsContent />
     </Suspense>
   );

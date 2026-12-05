@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin-auth";
 import { parseProductSort } from "@/lib/admin-product-sort";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { ProductsListClient } from "@/components/ProductsListClient";
 import {
   getAdminProductsList,
@@ -47,8 +47,7 @@ function parseAvailability(val?: string): ProductAvailabilityFilter {
 }
 
 async function ProductsContent({ searchParams }: PageProps) {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const raw = await searchParams;
 
   const status = parseStatus(raw.status);
@@ -74,39 +73,31 @@ async function ProductsContent({ searchParams }: PageProps) {
   });
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <ProductsListClient
-        items={data.items}
-        counts={data.counts}
-        missingCounts={data.missingCounts}
-        matchingIds={data.matchingIds}
-        totalMatching={data.totalMatching}
-        totalPages={data.totalPages}
-        currentPage={data.currentPage}
-        activeStatus={status}
-        activeQuery={q}
-        activeCategoryId={categoryId}
-        activeTagId={tagId}
-        activeAvailability={availability}
-        activeMissingPhoto={missingPhoto}
-        activeMissingDescription={missingDescription}
-        activeSort={sort}
-        categories={data.categories}
-        tags={data.tags}
-      />
-    </AdminShell>
+    <ProductsListClient
+      items={data.items}
+      counts={data.counts}
+      missingCounts={data.missingCounts}
+      matchingIds={data.matchingIds}
+      totalMatching={data.totalMatching}
+      totalPages={data.totalPages}
+      currentPage={data.currentPage}
+      activeStatus={status}
+      activeQuery={q}
+      activeCategoryId={categoryId}
+      activeTagId={tagId}
+      activeAvailability={availability}
+      activeMissingPhoto={missingPhoto}
+      activeMissingDescription={missingDescription}
+      activeSort={sort}
+      categories={data.categories}
+      tags={data.tags}
+    />
   );
 }
 
 export default function AdminProductsPage(props: PageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading products...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <ProductsContent searchParams={props.searchParams} />
     </Suspense>
   );

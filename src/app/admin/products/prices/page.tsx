@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { categories, productVariants } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getRecentPriceBatches } from "@/app/admin/products/price-actions";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { BulkPricesClient } from "@/components/BulkPricesClient";
 
 export const metadata = {
@@ -16,8 +16,7 @@ type PricesPageProps = {
 };
 
 async function PricesContent({ searchParams }: PricesPageProps) {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const { ids } = await searchParams;
 
   const selectedProductIds = ids
@@ -41,32 +40,24 @@ async function PricesContent({ searchParams }: PricesPageProps) {
   ]);
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <BulkPricesClient
-        selectedProductIds={selectedProductIds}
-        categories={allCategories}
-        variantLabels={labelRows.map((r) => r.label)}
-        batches={batches.map((b) => ({
-          id: b.id,
-          createdAt: b.createdAt.toISOString(),
-          description: b.description,
-          scopeSummary: b.scopeSummary,
-          undoneAt: b.undoneAt ? b.undoneAt.toISOString() : null,
-        }))}
-      />
-    </AdminShell>
+    <BulkPricesClient
+      selectedProductIds={selectedProductIds}
+      categories={allCategories}
+      variantLabels={labelRows.map((r) => r.label)}
+      batches={batches.map((b) => ({
+        id: b.id,
+        createdAt: b.createdAt.toISOString(),
+        description: b.description,
+        scopeSummary: b.scopeSummary,
+        undoneAt: b.undoneAt ? b.undoneAt.toISOString() : null,
+      }))}
+    />
   );
 }
 
 export default function AdminBulkPricesPage(props: PricesPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading bulk price editor...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <PricesContent searchParams={props.searchParams} />
     </Suspense>
   );

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getDiscountFormData } from "@/app/admin/discounts/queries";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { DiscountFormClient } from "@/components/DiscountFormClient";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -14,8 +14,7 @@ type EditDiscountPageProps = {
 };
 
 async function EditDiscountContent({ params }: EditDiscountPageProps) {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const { id } = await params;
 
   const data = await getDiscountFormData(id);
@@ -24,28 +23,20 @@ async function EditDiscountContent({ params }: EditDiscountPageProps) {
   }
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <DiscountFormClient
-        timezone={data.timezone}
-        defaultNowIso={new Date().toISOString()}
-        categories={data.categories}
-        products={data.products}
-        existingDiscounts={data.existingDiscounts}
-        initialDiscount={data.initialDiscount}
-      />
-    </AdminShell>
+    <DiscountFormClient
+      timezone={data.timezone}
+      defaultNowIso={new Date().toISOString()}
+      categories={data.categories}
+      products={data.products}
+      existingDiscounts={data.existingDiscounts}
+      initialDiscount={data.initialDiscount}
+    />
   );
 }
 
 export default function EditDiscountPage(props: EditDiscountPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading discount...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <EditDiscountContent params={props.params} />
     </Suspense>
   );

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getDiscountFormData } from "@/app/admin/discounts/queries";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminContentSkeleton } from "@/components/AdminContentSkeleton";
 import { DiscountFormClient } from "@/components/DiscountFormClient";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -13,8 +13,7 @@ type NewDiscountPageProps = {
 };
 
 async function NewDiscountContent({ searchParams }: NewDiscountPageProps) {
-  const session = await requireAdmin();
-  const displayName = session.user?.name || session.user?.email || "Admin";
+  await requireAdmin();
   const { productIds } = await searchParams;
   const preselectedProductIds = productIds
     ? productIds
@@ -27,29 +26,21 @@ async function NewDiscountContent({ searchParams }: NewDiscountPageProps) {
   const defaultNowIso = new Date().toISOString();
 
   return (
-    <AdminShell userName={displayName} userImage={session.user?.image}>
-      <DiscountFormClient
-        timezone={data.timezone}
-        defaultNowIso={defaultNowIso}
-        categories={data.categories}
-        products={data.products}
-        existingDiscounts={data.existingDiscounts}
-        initialDiscount={null}
-        preselectedProductIds={preselectedProductIds}
-      />
-    </AdminShell>
+    <DiscountFormClient
+      timezone={data.timezone}
+      defaultNowIso={defaultNowIso}
+      categories={data.categories}
+      products={data.products}
+      existingDiscounts={data.existingDiscounts}
+      initialDiscount={null}
+      preselectedProductIds={preselectedProductIds}
+    />
   );
 }
 
 export default function NewDiscountPage(props: NewDiscountPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center text-sm text-muted-foreground">
-          Loading discount form...
-        </div>
-      }
-    >
+    <Suspense fallback={<AdminContentSkeleton />}>
       <NewDiscountContent searchParams={props.searchParams} />
     </Suspense>
   );
