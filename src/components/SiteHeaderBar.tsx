@@ -90,7 +90,7 @@ export function SiteHeaderBar({
         <Link
           href="/"
           aria-label={displayName}
-          className={`flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from ${
+          className={`flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from md:gap-2.5 ${
             searchOpen ? "hidden md:flex" : "flex"
           }`}
         >
@@ -113,7 +113,7 @@ export function SiteHeaderBar({
           )}
           <BrandName
             name={displayName}
-            className="hidden truncate text-sm font-semibold md:inline md:text-base"
+            className="min-w-0 truncate text-[13px] font-semibold sm:text-sm md:text-base"
           />
         </Link>
 

@@ -62,9 +62,16 @@ const nextConfig: NextConfig = {
           { key: "Content-Type", value: "application/javascript" },
         ],
       },
-      // Web App Manifest
+      // Web App Manifests
       {
         source: "/manifest.json",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+          { key: "Content-Type", value: "application/manifest+json" },
+        ],
+      },
+      {
+        source: "/admin-manifest.json",
         headers: [
           { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
           { key: "Content-Type", value: "application/manifest+json" },

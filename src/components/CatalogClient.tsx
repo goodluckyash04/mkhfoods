@@ -22,6 +22,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { BrandName } from "@/components/BrandName";
 import { CatalogProductCard } from "@/components/CatalogProductCard";
 import { useEnquiryBasket } from "@/components/EnquiryBasketContext";
 import {
@@ -881,7 +882,7 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
               <Link
                 href="/"
                 aria-label={brandName}
-                className="flex shrink-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
+                className="flex min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-from"
               >
                 {brandLogo ? (
                   <Image
@@ -889,20 +890,24 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
                     alt={brandName}
                     width={32}
                     height={32}
-                    className="h-8 w-8 rounded-lg object-contain"
+                    className="h-8 w-8 shrink-0 rounded-lg object-contain"
                     priority
                   />
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="brand-gradient-bg flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-bold tracking-wider text-white shadow-xs"
+                    className="brand-gradient-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold tracking-wider text-white shadow-xs"
                   >
                     {brandShort}
                   </span>
                 )}
+                <BrandName
+                  name={brandName}
+                  className="min-w-0 truncate text-[13px] font-semibold sm:text-sm"
+                />
               </Link>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   ref={mobileSearchTriggerRef}
                   type="button"
@@ -1246,7 +1251,11 @@ export function CatalogClient({ catalog, brand }: CatalogClientProps) {
                     if (groupProducts.length === 0) return null;
 
                     return (
-                      <div key={grp.slug} className="space-y-3">
+                      <div
+                        key={grp.slug}
+                        id={`grp-${grp.slug}`}
+                        className="scroll-mt-28 space-y-3"
+                      >
                         <div className="flex items-baseline gap-2">
                           <h3 className="text-sm font-semibold text-foreground sm:text-base">
                             {grp.name}

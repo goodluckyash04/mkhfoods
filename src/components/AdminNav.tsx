@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PwaInstallButton } from "@/components/PwaInstallPrompt";
 import {
   ExternalLink,
   FolderTree,
@@ -136,7 +137,7 @@ export function AdminDesktopNav() {
         );
       })}
 
-      <div className="mt-3 border-t border-border/70 pt-3">
+      <div className="mt-3 space-y-1 border-t border-border/70 pt-3">
         <Link
           href="/catalog"
           target="_blank"
@@ -146,6 +147,13 @@ export function AdminDesktopNav() {
           <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>View catalog</span>
         </Link>
+        <Suspense fallback={null}>
+          <PwaInstallButton
+            allowOnAdmin
+            variant="menu-item"
+            label="Install Admin App"
+          />
+        </Suspense>
       </div>
     </nav>
   );
@@ -338,6 +346,15 @@ export function AdminMobileNav({ signOutAction }: AdminMobileNavProps) {
                   </Link>
                 );
               })}
+
+              <Suspense fallback={null}>
+                <PwaInstallButton
+                  allowOnAdmin
+                  variant="sheet-item"
+                  label="Install Admin App"
+                  onTriggered={() => setMoreOpen(false)}
+                />
+              </Suspense>
 
               <form action={signOutAction} className="col-span-2 mt-1">
                 <button

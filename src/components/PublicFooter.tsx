@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { Container } from "@/components/Container";
 import { FooterBottomBar } from "@/components/FooterBottomBar";
 import { OpenStatusBadge } from "@/components/OpenStatusBadge";
+import { PwaInstallButton } from "@/components/PwaInstallPrompt";
 import type { PublicBusinessSettings } from "@/lib/business-hours";
 
 type PublicFooterProps = {
@@ -106,6 +108,10 @@ export function PublicFooter({ settings }: PublicFooterProps) {
                 </svg>
               </a>
             )}
+
+            <Suspense fallback={null}>
+              <PwaInstallButton />
+            </Suspense>
           </div>
 
           {/* Compact open/closed chip */}

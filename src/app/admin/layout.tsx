@@ -1,6 +1,20 @@
 import { Suspense, type ReactNode } from "react";
+import type { Metadata } from "next";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAdmin } from "@/lib/admin-auth";
+
+export const metadata: Metadata = {
+  title: {
+    default: "MKH Admin",
+    template: "%s | MKH Admin",
+  },
+  manifest: "/admin-manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "MKH Admin",
+  },
+};
 
 async function AdminLayoutShell({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
